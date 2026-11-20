@@ -23,8 +23,13 @@ button.on{background:#d9534f;color:#fff}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px}
 #cv{display:block;width:100%;height:300px;border-radius:8px}
 #cvZoom{display:block;width:100%;height:200px;border-radius:8px;margin-top:8px;border:1px solid var(--line)}
-.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px}
-.charts canvas{display:block;width:100%;height:230px;background:var(--chart);border:1px solid var(--line);border-radius:8px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
+.charts canvas{display:block;width:100%;height:245px;background:var(--chart);border:1px solid var(--line);border-radius:8px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11.5px;color:var(--mut);margin:4px 0 6px;align-items:center}
+.leg-item{display:inline-flex;align-items:center;gap:5px}
+.leg-swatch{display:inline-block;width:14px;height:3px;border-radius:1px}
+.leg-swatch.dash{background:none !important;border-top:2px dashed currentColor;height:0}
+.leg-swatch.dot{width:8px;height:8px;border-radius:50%}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}
 .stat span{display:block;color:var(--mut);font-size:12px}
 .stat b{font-size:16px;font-variant-numeric:tabular-nums}
@@ -84,33 +89,80 @@ th{color:var(--mut);font-weight:600;font-size:12px}
 <div class="card"><div class="stats" id="stats"></div></div>
 
 <div class="card charts">
- <div><h2>Time–space &amp; Shockwave Fronts (x vs time, 15-min window, colour = speed)</h2><canvas id="ts"></canvas></div>
- <div><h2>Flow–density at 2250–3250 m (30 s samples vs IDM Equilibrium Curve)</h2><canvas id="fd"></canvas></div>
+ <div>
+  <h2 id="tsTitle">Time–Space &amp; Shockwave Fronts (15-min Window 1)</h2>
+  <div class="legend">
+   <span class="leg-item"><span class="leg-swatch" style="background:linear-gradient(90deg,#c22525,#c2a825,#25a844)"></span>Speed (0 → v₀)</span>
+   <span class="leg-item"><span class="leg-swatch" style="background:#d946ef"></span>Shockwave Front (&lt;35 km/h)</span>
+   <span class="leg-item"><span class="leg-swatch" style="background:#e5322d"></span>Crash</span>
+  </div>
+  <canvas id="ts"></canvas>
+ </div>
+ <div>
+  <h2>Mainline Fundamental Diagram (2250–3250 m)</h2>
+  <div class="legend">
+   <span class="leg-item"><span class="leg-swatch dash" style="color:#ef4444"></span>IDM Equilibrium Curve</span>
+   <span class="leg-item"><span class="leg-swatch dot" style="background:#2f6fed"></span>Simulated 30 s Samples</span>
+  </div>
+  <canvas id="fd"></canvas>
+ </div>
+ <div>
+  <h2>Greenshields Empirical Fundamental Diagram &amp; Capacity</h2>
+  <div class="legend">
+   <span class="leg-item"><span class="leg-swatch" style="background:#10b981"></span>Greenshields Fit q = v_f·k(1 − k/k_j)</span>
+   <span class="leg-item"><span class="leg-swatch dot" style="background:#2f6fed"></span>30 s Samples</span>
+   <span class="leg-item"><span class="leg-swatch dot" style="background:#e5322d"></span>Projected Capacity Apex</span>
+  </div>
+  <canvas id="fdGreen"></canvas>
+  <p class="note" id="greenCapNote">Projected Capacity (Greenshields): Collecting samples (need ≥ 2 distinct points)...</p>
+ </div>
 </div>
 
 <div class="card charts">
  <div>
-  <h2>Ramp Metering Figure 1: Occupancy vs Time <span id="meterBadge" class="badge off">Meter OFF</span></h2>
+  <h2>Ramp Metering Figure 1: Detector Occupancy <span id="meterBadge" class="badge off">Meter OFF</span></h2>
+  <div class="legend">
+   <span class="leg-item"><span class="leg-swatch dash" style="color:#e5322d"></span>S2 Max Occ (o_crit)</span>
+   <span class="leg-item"><span class="leg-swatch dash" style="color:#10b981"></span>S1 Max Occ</span>
+   <span class="leg-item"><span class="leg-swatch" style="background:#f59e0b"></span>S2 Demand Occ</span>
+   <span class="leg-item"><span class="leg-swatch" style="background:#2f6fed"></span>S2 Controlled Occ</span>
+   <span class="leg-item"><span class="leg-swatch" style="background:#8b5cf6"></span>S1 Ramp Entry Occ</span>
+  </div>
   <canvas id="rm1"></canvas>
  </div>
  <div>
-  <h2>Ramp Metering Figure 2: Max Allowable Ramp Queue (n_max) &amp; Waiting Ramp Vehicles vs Time</h2>
+  <h2>Ramp Metering Figure 2: Ramp Queue &amp; Storage Cap</h2>
+  <div class="legend">
+   <span class="leg-item"><span class="leg-swatch dash" style="color:#10b981"></span>n_max (Ramp Storage Cap)</span>
+   <span class="leg-item"><span class="leg-swatch" style="background:#8b5cf6"></span>Waiting Ramp Vehicles</span>
+  </div>
   <canvas id="rm2"></canvas>
  </div>
 </div>
 
 <div class="card charts">
  <div>
-  <h2>Sensor Audit: Loop Detector Measurements vs Ground Truth (60 s Intervals)</h2>
+  <h2>Sensor Audit: Detector 2 vs Ground Truth (60 s Intervals)</h2>
+  <div class="legend">
+   <span class="leg-item"><span class="leg-swatch" style="background:#2f6fed"></span>Sensor 2 Flow (left)</span>
+   <span class="leg-item"><span class="leg-swatch dash" style="color:#94a3b8"></span>Total Demand (left)</span>
+   <span class="leg-item"><span class="leg-swatch" style="background:#10b981"></span>Sensor 2 Speed (right)</span>
+   <span class="leg-item"><span class="leg-swatch dash" style="color:#f59e0b"></span>Ground Truth Speed (right)</span>
+  </div>
   <canvas id="aud"></canvas>
  </div>
  <div>
-  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:4px">
-   <h2 style="margin:0">Individual Vehicle Trajectory Probe (Gap, Speed, Acceleration)</h2>
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:2px">
+   <h2 style="margin:0">Individual Vehicle Trajectory Probe</h2>
    <div class="probe-bar" style="margin:0">
     <label>Vehicle ID: <select id="vehSelect"></select></label>
     <button id="bPinVeh" class="step-btn" title="Track latest entering vehicle">Track Latest</button>
    </div>
+  </div>
+  <div class="legend">
+   <span class="leg-item"><span class="leg-swatch" style="background:#2f6fed"></span>Speed (0–150 km/h)</span>
+   <span class="leg-item"><span class="leg-swatch" style="background:#10b981"></span>Gap (0–150 m)</span>
+   <span class="leg-item"><span class="leg-swatch" style="background:#ef4444"></span>Acceleration (−9 to +3 m/s²)</span>
   </div>
   <canvas id="vehPlot"></canvas>
  </div>
@@ -159,7 +211,7 @@ const C = {
  xdens1: 3250, // Density window end
  xs: 2750, // Count station
  xcrash: 2600, // Manual crash target
- xsens2: 3500, // Marker node & Sensor 2 (~1 mile downstream of meter)
+ xsens2: 2400, // Marker node & Sensor 2 (400 m downstream of merge end)
  xend: 5250, // Mainline end
  vehWidth: 2.0 // Standard vehicle width (m) for 1:1 true-scale zoomed view
 };
@@ -193,7 +245,8 @@ const P = {
  forced: 0,
  meter: 0,
  rate: 600,
- ocrit: 22,
+ ocrit1: 65,
+ ocrit2: 22,
  nmax: 57,
  k0: 12,
  speed: 8
@@ -209,7 +262,8 @@ const DEFS = [
   ["forced", "Forced merge at end of merge lane", "chk"],
   ["meter", "Dynamic ALINEA ramp meter", "chk"],
   ["rate", "Base / max meter release rate", "veh/h", 240, 900, 30],
-  ["ocrit", "Max allowable occupancy (ALINEA)", "%", 5, 50, 1],
+  ["ocrit1", "Sensor 1 max allowable occupancy (queue override)", "%", 10, 95, 1],
+  ["ocrit2", "Sensor 2 max allowable occupancy o_crit (ALINEA)", "%", 5, 50, 1],
   ["nmax", "Ramp storage cap n_max (ALINEA)", "veh", 5, 100, 1]
  ]],
  ["Run", [
@@ -383,8 +437,11 @@ for (const [gTitle, items] of DEFS) {
     P[k] = v;
     rng.value = v;
     num.value = v;
-    if (k === "ocrit") {
-     ALINEA.o_crit = v / 100;
+    if (k === "ocrit1") {
+     ALINEA.o_crit1 = v / 100;
+     if (typeof drawMeterCharts === "function") drawMeterCharts();
+    } else if (k === "ocrit2") {
+     ALINEA.o_crit2 = v / 100;
      if (typeof drawMeterCharts === "function") drawMeterCharts();
     } else if (k === "nmax") {
      if (typeof drawMeterCharts === "function") drawMeterCharts();
@@ -397,8 +454,11 @@ for (const [gTitle, items] of DEFS) {
     if (Number.isFinite(parsed) && parsed >= it[3] && parsed <= it[4]) {
      P[k] = parsed;
      rng.value = parsed;
-     if (k === "ocrit") {
-      ALINEA.o_crit = parsed / 100;
+     if (k === "ocrit1") {
+      ALINEA.o_crit1 = parsed / 100;
+      if (typeof drawMeterCharts === "function") drawMeterCharts();
+     } else if (k === "ocrit2") {
+      ALINEA.o_crit2 = parsed / 100;
       if (typeof drawMeterCharts === "function") drawMeterCharts();
      } else if (k === "nmax") {
       if (typeof drawMeterCharts === "function") drawMeterCharts();
@@ -443,14 +503,15 @@ const vehTraces = new Map(); // id -> { id, origin, agg, v0, T, a, pts: [{t, x, 
 const SENS_LEN = 2.0; // inductive loop detector physical length (m)
 const ALINEA = {
  Kr: 70, // Regulator gain (veh/h)
- o_crit: 0.22, // Target/critical occupancy (22%)
+ o_crit1: 0.65, // Sensor 1 max allowable occupancy threshold (65%)
+ o_crit2: 0.22, // Sensor 2 target/critical occupancy (22%)
  calTime: 900, // 15 minutes calibration period (900 s)
  interval: 60, // 60 s control update interval
  nextUpdate: 60,
  s1_occTime: 0, // Sensor 1 (x = 1350 m) occupied time in current 60 s interval
  s1_speedSum: 0,
  s1_count: 0,
- s2_occTime: 0, // Sensor 2 (x = 3500 m) occupied time in current 60 s interval
+ s2_occTime: 0, // Sensor 2 (x = 2400 m) occupied time in current 60 s interval
  s2_speedSum: 0,
  s2_count: 0,
  s2_truthSpeedSum: 0,
@@ -618,7 +679,8 @@ function reset() {
  ALINEA.lastSpeed1 = 0;
  ALINEA.lastFlow2 = 0;
  ALINEA.lastSpeed2 = 0;
- ALINEA.o_crit = P.ocrit / 100;
+ ALINEA.o_crit1 = P.ocrit1 / 100;
+ ALINEA.o_crit2 = P.ocrit2 / 100;
  ALINEA.qr_cmd = P.rate;
  ALINEA.overridden = false;
  ALINEA.history = [];
@@ -766,7 +828,7 @@ function accumulateSensors(dt) {
    ALINEA.s1_speedSum += v.v;
   }
  }
- // Sensor 2 at xsens2 = 3500 m (mainline downstream detector, ~1 mile downstream of meter)
+ // Sensor 2 at xsens2 = 2400 m (mainline downstream detector, 400 m downstream of merge end)
  for (const v of L0) {
   const rear = v.x - len;
   const front = v.x;
@@ -804,10 +866,11 @@ function updateSensorsAndMeter() {
  ALINEA.lastSpeed2 = spd2;
 
  // Check if ramp backup reaches storage cap n_max / Sensor 1 entry
- ALINEA.o_crit = P.ocrit / 100;
+ ALINEA.o_crit1 = P.ocrit1 / 100;
+ ALINEA.o_crit2 = P.ocrit2 / 100;
  const rampQueueVehicles = R.filter(v => v.x < C.xms).length;
  const n_max = Math.max(1, Math.round(P.nmax));
- const backupAtEntry = (rampQueueVehicles >= n_max - 1) || (occ1 > 0.65 && spd1 < 1.5);
+ const backupAtEntry = (rampQueueVehicles >= n_max - 1) || (occ1 >= ALINEA.o_crit1);
 
  if (!P.meter) {
   ALINEA.qr_cmd = P.rate;
@@ -824,9 +887,9 @@ function updateSensorsAndMeter() {
    ALINEA.qr_cmd = 1800; // flush queue
   } else {
    ALINEA.overridden = false;
-   // q_r(k) = q_r(k-1) + K_r * (o_crit - o_out(k-1))
+   // q_r(k) = q_r(k-1) + K_r * (o_crit2 - o_out(k-1))
    const basePrev = Math.min(ALINEA.qr_cmd, P.rate);
-   const nextRate = basePrev + ALINEA.Kr * ((ALINEA.o_crit - occ2) * 100);
+   const nextRate = basePrev + ALINEA.Kr * ((ALINEA.o_crit2 - occ2) * 100);
    ALINEA.qr_cmd = Math.max(180, Math.min(P.rate, nextRate));
   }
  }
@@ -834,10 +897,12 @@ function updateSensorsAndMeter() {
  updateMeterBadge();
 
  // Record point for Ramp Metering Figures 1 & 2
- const controlledOcc = P.meter ? Math.min(ALINEA.o_crit, occ2) : occ2;
+ const controlledOcc = P.meter ? Math.min(ALINEA.o_crit2, occ2) : occ2;
  ALINEA.history.push({
   t: t,
-  o_max: ALINEA.o_crit * 100,
+  o_max1: ALINEA.o_crit1 * 100,
+  o_occ1: occ1 * 100,
+  o_max2: ALINEA.o_crit2 * 100,
   o_dem: occ2 * 100,
   o_ctrl: controlledOcc * 100,
   n_max: n_max,
@@ -1111,8 +1176,8 @@ function computeIDMEquilibriumCurve() {
 }
 
 // ---------- Charts (Section 12.2, 12.3, Ramp Metering Figures 1 & 2, Audit & Vehicle Probe) ----------
-const ts = $("ts"), fd = $("fd"), rm1 = $("rm1"), rm2 = $("rm2"), aud = $("aud"), vehPlot = $("vehPlot");
-const tg = ts.getContext("2d"), fg = fd.getContext("2d"), g1 = rm1.getContext("2d"), g2 = rm2.getContext("2d"), gaud = aud.getContext("2d"), gveh = vehPlot.getContext("2d");
+const ts = $("ts"), fd = $("fd"), fdGreen = $("fdGreen"), rm1 = $("rm1"), rm2 = $("rm2"), aud = $("aud"), vehPlot = $("vehPlot");
+const tg = ts.getContext("2d"), fg = fd.getContext("2d"), fgg = fdGreen.getContext("2d"), g1 = rm1.getContext("2d"), g2 = rm2.getContext("2d"), gaud = aud.getContext("2d"), gveh = vehPlot.getContext("2d");
 let cs = {};
 
 function sizeChart(c) {
@@ -1123,20 +1188,132 @@ function sizeChart(c) {
  c.height = ch * r;
 }
 
-function drawFDBackground() {
- const r = devicePixelRatio || 1;
+// Shared helper to draw clean plot frame + explicit X and Y axis labels & ticks
+function drawAxesFrame(ctx, w, h, r, opts) {
+ const {
+  padL = 48 * r,
+  padR = 16 * r,
+  padT = 14 * r,
+  padB = 34 * r,
+  xMin = 0,
+  xMax = 100,
+  yMin = 0,
+  yMax = 100,
+  xTicks = 5,
+  yTicks = 5,
+  xLabel = "",
+  yLabel = "",
+  yRightMax = null,
+  yRightLabel = "",
+  xFormatter = v => Math.round(v),
+  yFormatter = v => Math.round(v),
+  yRightFormatter = v => Math.round(v)
+ } = opts;
+
+ const plotW = w - padL - padR;
+ const plotH = h - padT - padB;
  const mut = cs.getPropertyValue("--mut").trim() || "#5b6577";
  const line = cs.getPropertyValue("--line").trim() || "#d7dbe3";
 
- fg.clearRect(0, 0, fd.width, fd.height);
- fg.strokeStyle = line;
- fg.lineWidth = 1;
- for (let i = 1; i <= 4; i++) {
-  const y = fd.height * (i / 5);
-  fg.beginPath(); fg.moveTo(0, y); fg.lineTo(fd.width, y); fg.stroke();
-  const x = fd.width * (i / 5);
-  fg.beginPath(); fg.moveTo(x, 0); fg.lineTo(x, fd.height); fg.stroke();
+ ctx.clearRect(0, 0, w, h);
+
+ // Gridlines
+ ctx.strokeStyle = line;
+ ctx.lineWidth = 1;
+ for (let i = 0; i <= yTicks; i++) {
+  const py = padT + (i / yTicks) * plotH;
+  ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + plotW, py); ctx.stroke();
  }
+ for (let i = 0; i <= xTicks; i++) {
+  const px = padL + (i / xTicks) * plotW;
+  ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + plotH); ctx.stroke();
+ }
+
+ // Outer plot box
+ ctx.strokeStyle = mut;
+ ctx.lineWidth = 1.1;
+ ctx.strokeRect(padL, padT, plotW, plotH);
+
+ // Tick labels
+ ctx.fillStyle = mut;
+ ctx.font = (10 * r) + "px system-ui";
+
+ // Y-axis left ticks
+ ctx.textAlign = "right";
+ ctx.textBaseline = "middle";
+ for (let i = 0; i <= yTicks; i++) {
+  const frac = 1 - i / yTicks;
+  const val = yMin + frac * (yMax - yMin);
+  const py = padT + (i / yTicks) * plotH;
+  ctx.fillText(String(yFormatter(val)), padL - 6 * r, py);
+ }
+
+ // Y-axis right ticks (optional dual-axis)
+ if (yRightMax !== null) {
+  ctx.textAlign = "left";
+  for (let i = 0; i <= yTicks; i++) {
+   const frac = 1 - i / yTicks;
+   const val = frac * yRightMax;
+   const py = padT + (i / yTicks) * plotH;
+   ctx.fillText(String(yRightFormatter(val)), padL + plotW + 6 * r, py);
+  }
+ }
+
+ // X-axis ticks
+ ctx.textAlign = "center";
+ ctx.textBaseline = "top";
+ for (let i = 0; i <= xTicks; i++) {
+  const frac = i / xTicks;
+  const val = xMin + frac * (xMax - xMin);
+  const px = padL + frac * plotW;
+  ctx.fillText(String(xFormatter(val)), px, padT + plotH + 5 * r);
+ }
+
+ // X-axis title
+ if (xLabel) {
+  ctx.font = "600 " + (10.5 * r) + "px system-ui";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "bottom";
+  ctx.fillText(xLabel, padL + plotW / 2, h - 3 * r);
+ }
+
+ // Left Y-axis rotated title
+ if (yLabel) {
+  ctx.save();
+  ctx.font = "600 " + (10.5 * r) + "px system-ui";
+  ctx.translate(12 * r, padT + plotH / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  ctx.fillText(yLabel, 0, 0);
+  ctx.restore();
+ }
+
+ // Right Y-axis rotated title
+ if (yRightLabel) {
+  ctx.save();
+  ctx.font = "600 " + (10.5 * r) + "px system-ui";
+  ctx.translate(w - 12 * r, padT + plotH / 2);
+  ctx.rotate(Math.PI / 2);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  ctx.fillText(yRightLabel, 0, 0);
+  ctx.restore();
+ }
+
+ return { padL, padR, padT, padB, plotW, plotH };
+}
+
+function drawFDBackground() {
+ const r = devicePixelRatio || 1;
+ const padL = 52 * r, padR = 14 * r, padT = 12 * r, padB = 34 * r;
+ const { plotW, plotH } = drawAxesFrame(fg, fd.width, fd.height, r, {
+  padL, padR, padT, padB,
+  xMin: 0, xMax: 140, xTicks: 7,
+  yMin: 0, yMax: 2600, yTicks: 5,
+  xLabel: "Density k [veh/km/lane]",
+  yLabel: "Flow q [veh/h/lane]"
+ });
 
  // Analytical IDM Equilibrium Fundamental Diagram Curve
  const eqPts = computeIDMEquilibriumCurve();
@@ -1147,8 +1324,8 @@ function drawFDBackground() {
   fg.setLineDash([5 * r, 3 * r]);
   fg.beginPath();
   eqPts.forEach((pt, idx) => {
-   const px = (pt.k / 140) * fd.width;
-   const py = fd.height - (pt.q / 2600) * fd.height;
+   const px = padL + (pt.k / 140) * plotW;
+   const py = padT + plotH - (pt.q / 2600) * plotH;
    if (idx === 0) fg.moveTo(px, py);
    else fg.lineTo(px, py);
   });
@@ -1156,74 +1333,173 @@ function drawFDBackground() {
   fg.restore();
  }
 
- fg.fillStyle = mut;
- fg.font = (11 * r) + "px system-ui";
- fg.fillText("flow [veh/h/lane] ↑ density [veh/km/lane] → (0–140, 0–2600)", 8 * r, 14 * r);
- fg.fillStyle = "#ef4444";
- fg.fillText("-- IDM Equilibrium Curve", 8 * r, 28 * r);
- fg.fillStyle = cs.getPropertyValue("--acc").trim() || "#2f6fed";
- fg.fillText("● Simulated 30s Samples", 155 * r, 28 * r);
-
  if (Array.isArray(fdPoints)) {
   fg.fillStyle = cs.getPropertyValue("--acc").trim() || "#2f6fed";
   for (const pt of fdPoints) {
+   const px = padL + (Math.min(140, pt.k) / 140) * plotW;
+   const py = padT + plotH - (Math.min(2600, pt.q) / 2600) * plotH;
    fg.beginPath();
-   fg.arc((pt.k / 140) * fd.width, fd.height - (pt.q / 2600) * fd.height, 3 * r, 0, Math.PI * 2);
+   fg.arc(px, py, 3 * r, 0, Math.PI * 2);
    fg.fill();
   }
  }
 }
 
-function clearCharts() {
- for (const c of [ts, fd, rm1, rm2, aud, vehPlot]) sizeChart(c);
- cs = getComputedStyle(document.documentElement);
+// ---------- Greenshields Empirical Fit & Dynamic Capacity Estimation ----------
+function fitGreenshields(points) {
+ const valid = points.filter(p => p.k > 0.5 && p.q >= 0).map(p => ({ k: p.k, q: p.q, v: p.q / p.k }));
+ if (valid.length < 2) return null;
+
+ let sumK = 0, sumV = 0, sumKK = 0, sumKV = 0;
+ const n = valid.length;
+ for (const p of valid) {
+  sumK += p.k;
+  sumV += p.v;
+  sumKK += p.k * p.k;
+  sumKV += p.k * p.v;
+ }
+ const denom = n * sumKK - sumK * sumK;
+ if (Math.abs(denom) < 1e-6) return null;
+
+ let b = (n * sumKV - sumK * sumV) / denom;
+ let a = (sumV - b * sumK) / n;
+
+ if (a <= 10) return null;
+ if (b >= -0.05) {
+  const kjFallback = 1000 / (activeGlob.len.val + activeDist.s0.mu);
+  a = sumV / n;
+  b = -a / kjFallback;
+ }
+
+ const vf = a;
+ const kj = -vf / b;
+ if (!Number.isFinite(kj) || kj <= 10 || kj > 400) return null;
+
+ const kCrit = kj / 2;
+ const qCap = (vf * kj) / 4;
+ return { vf, kj, kCrit, qCap, n };
+}
+
+function drawGreenshieldsChart() {
+ if (!fdGreen) return;
  const r = devicePixelRatio || 1;
- const mut = cs.getPropertyValue("--mut").trim();
+ const fit = fitGreenshields(fdPoints || []);
+ const maxK = Math.max(140, fit ? Math.ceil(fit.kj / 20) * 20 : 140);
+ const maxQ = Math.max(2600, fit ? Math.ceil(fit.qCap / 400) * 400 : 2600);
 
- // Time-Space + Shockwave Axis Labels
- tg.fillStyle = mut;
- tg.font = (11 * r) + "px system-ui";
- tg.fillText("x [m] ↑ (0–5250 m)  t mod 900 [s] →  |  Magenta contour = Shockwave front (v < 35 km/h)", 8 * r, 14 * r);
+ const padL = 52 * r, padR = 14 * r, padT = 12 * r, padB = 34 * r;
+ const { plotW, plotH } = drawAxesFrame(fgg, fdGreen.width, fdGreen.height, r, {
+  padL, padR, padT, padB,
+  xMin: 0, xMax: maxK, xTicks: 7,
+  yMin: 0, yMax: maxQ, yTicks: 5,
+  xLabel: "Density k [veh/km/lane]",
+  yLabel: "Flow q [veh/h/lane]"
+ });
 
- // Flow-Density Axis Labels, Equilibrium Curve & Grid
+ if (fit) {
+  fgg.save();
+  fgg.strokeStyle = "#10b981";
+  fgg.lineWidth = 2.2 * r;
+  fgg.beginPath();
+  const steps = 100;
+  for (let i = 0; i <= steps; i++) {
+   const k = (i / steps) * fit.kj;
+   const q = fit.vf * k * (1 - k / fit.kj);
+   const px = padL + (k / maxK) * plotW;
+   const py = padT + plotH - (q / maxQ) * plotH;
+   if (i === 0) fgg.moveTo(px, py); else fgg.lineTo(px, py);
+  }
+  fgg.stroke();
+
+  const capX = padL + (fit.kCrit / maxK) * plotW;
+  const capY = padT + plotH - (fit.qCap / maxQ) * plotH;
+  fgg.fillStyle = "#e5322d";
+  fgg.beginPath();
+  fgg.arc(capX, capY, 4.5 * r, 0, Math.PI * 2);
+  fgg.fill();
+  fgg.restore();
+ }
+
+ if (Array.isArray(fdPoints)) {
+  fgg.fillStyle = cs.getPropertyValue("--acc").trim() || "#2f6fed";
+  for (const pt of fdPoints) {
+   const px = padL + (Math.min(maxK, pt.k) / maxK) * plotW;
+   const py = padT + plotH - (Math.min(maxQ, pt.q) / maxQ) * plotH;
+   fgg.beginPath();
+   fgg.arc(px, py, 3 * r, 0, Math.PI * 2);
+   fgg.fill();
+  }
+ }
+
+ const noteEl = $("greenCapNote");
+ if (noteEl) {
+  if (!fit) {
+   noteEl.textContent = "Projected Capacity (Greenshields): Collecting samples (need ≥ 2 distinct points with k > 0)...";
+  } else {
+   noteEl.innerHTML = `<b>Projected Capacity (Greenshields): ${Math.round(fit.qCap)} veh/h/lane</b> &nbsp;|&nbsp; Free-flow speed v<sub>f</sub> = ${fit.vf.toFixed(1)} km/h, Jam density k<sub>j</sub> = ${fit.kj.toFixed(1)} veh/km/lane, Critical density k<sub>crit</sub> = ${fit.kCrit.toFixed(1)} veh/km/lane (n = ${fit.n} samples)`;
+  }
+ }
+}
+
+function drawTSBackground(win = 0) {
+ const r = devicePixelRatio || 1;
+ const padL = 52 * r, padR = 14 * r, padT = 12 * r, padB = 34 * r;
+ drawAxesFrame(tg, ts.width, ts.height, r, {
+  padL, padR, padT, padB,
+  xMin: 0, xMax: 900, xTicks: 6,
+  yMin: 0, yMax: C.xend, yTicks: 5,
+  xLabel: "Time in 15-min window [s]",
+  yLabel: "Position x [m]"
+ });
+ const titleEl = $("tsTitle");
+ if (titleEl) {
+  titleEl.textContent = `Time–Space & Shockwave Fronts (15-min Window ${win + 1})`;
+ }
+}
+
+function clearCharts() {
+ for (const c of [ts, fd, fdGreen, rm1, rm2, aud, vehPlot]) sizeChart(c);
+ cs = getComputedStyle(document.documentElement);
+
+ drawTSBackground(0);
  drawFDBackground();
+ drawGreenshieldsChart();
  drawMeterCharts();
  drawAuditChart();
  drawVehicleProbeChart();
 }
 
 function charts() {
- const w = ts.width, h = ts.height, r = devicePixelRatio || 1;
+ const r = devicePixelRatio || 1;
  const meanV0 = activeDist.v0.mu;
+ const padL = 52 * r, padR = 14 * r, padT = 12 * r, padB = 34 * r;
+ const plotW = ts.width - padL - padR;
+ const plotH = ts.height - padT - padB;
 
  if (t >= nextTS) {
   nextTS = t + 2;
   const win = Math.floor(t / 900);
   if (win !== tsWin) {
    tsWin = win;
-   tg.clearRect(0, 0, w, h);
-   tg.fillStyle = cs.getPropertyValue("--mut").trim();
-   tg.font = (11 * r) + "px system-ui";
-   tg.fillText(`x [m] ↑ (0–5250 m)  t mod 900 [s] → (Window ${win + 1}) | Magenta = Shockwave front (<35 km/h)`, 8 * r, 14 * r);
+   drawTSBackground(win);
   }
-  const px = ((t % 900) / 900) * w;
+  const px = padL + ((t % 900) / 900) * plotW;
 
-  // Track congested shockwave front (upstream-most and downstream-most vehicles below 35 km/h)
   let minShockX = Infinity, maxShockX = -Infinity;
   for (const v of L0) {
    const vKmh = v.v * 3.6;
    tg.fillStyle = v.crashed ? "#e5322d" : `hsl(${Math.round(120 * Math.min(1, vKmh / meanV0))},70%,45%)`;
-   tg.fillRect(px, h - (v.x / C.xend) * h, 2 * r, 2 * r);
+   const py = padT + plotH - (v.x / C.xend) * plotH;
+   tg.fillRect(px, py, 2 * r, 2 * r);
    if (vKmh < 35) {
     if (v.x < minShockX) minShockX = v.x;
     if (v.x > maxShockX) maxShockX = v.x;
    }
   }
-  // Highlight shockwave tail & head propagation boundaries
   if (minShockX < Infinity) {
    tg.fillStyle = "#d946ef";
-   tg.fillRect(px, h - (minShockX / C.xend) * h - 1 * r, 2.5 * r, 2.5 * r);
-   tg.fillRect(px, h - (maxShockX / C.xend) * h - 1 * r, 2.5 * r, 2.5 * r);
+   tg.fillRect(px, padT + plotH - (minShockX / C.xend) * plotH - 1 * r, 2.5 * r, 2.5 * r);
+   tg.fillRect(px, padT + plotH - (maxShockX / C.xend) * plotH - 1 * r, 2.5 * r, 2.5 * r);
   }
  }
 
@@ -1237,43 +1513,48 @@ function charts() {
   cnt = 0;
   fdPoints.push({ k, q });
   drawFDBackground();
+  drawGreenshieldsChart();
  }
 }
 
 function drawMeterCharts() {
  const r = devicePixelRatio || 1;
- const mut = cs.getPropertyValue("--mut").trim() || "#5b6577";
- const line = cs.getPropertyValue("--line").trim() || "#d7dbe3";
- const padL = 38 * r, padR = 12 * r, padT = 26 * r, padB = 22 * r;
-
- // --- Figure 1: Occupancy vs Time ---
- g1.clearRect(0, 0, rm1.width, rm1.height);
- const w1 = rm1.width - padL - padR, h1 = rm1.height - padT - padB;
- g1.strokeStyle = line;
- g1.lineWidth = 1;
- g1.strokeRect(padL, padT, w1, h1);
-
- g1.font = (10 * r) + "px system-ui";
- g1.fillStyle = "#e5322d"; g1.fillRect(padL, 8 * r, 10 * r, 3 * r);
- g1.fillStyle = mut; g1.fillText("Max Allowable Occ (%)", padL + 14 * r, 13 * r);
- g1.fillStyle = "#f59e0b"; g1.fillRect(padL + 135 * r, 8 * r, 10 * r, 3 * r);
- g1.fillStyle = mut; g1.fillText("Demand Occ (%)", padL + 149 * r, 13 * r);
- g1.fillStyle = "#2f6fed"; g1.fillRect(padL + 240 * r, 8 * r, 10 * r, 3 * r);
- g1.fillStyle = mut; g1.fillText("Controlled Occ (%)", padL + 254 * r, 13 * r);
-
- g1.fillText("50%", 6 * r, padT + 6 * r);
- g1.fillText("25%", 6 * r, padT + h1 / 2 + 4 * r);
- g1.fillText("0%", 12 * r, padT + h1);
-
  const hist = ALINEA.history;
  const maxT = Math.max(900, hist.length ? hist[hist.length - 1].t : 900);
- g1.fillText(`Time: 0 to ${Math.round(maxT)} s (15-min cal @ 900s)`, padL, rm1.height - 5 * r);
 
- const calX = padL + (900 / maxT) * w1;
+ // --- Figure 1: Occupancy vs Time ---
+ const yMax1 = Math.max(50, Math.ceil(Math.max(P.ocrit1, P.ocrit2) / 10) * 10);
+ const padL1 = 48 * r, padR1 = 14 * r, padT1 = 12 * r, padB1 = 34 * r;
+ const { plotW: w1, plotH: h1 } = drawAxesFrame(g1, rm1.width, rm1.height, r, {
+  padL: padL1, padR: padR1, padT: padT1, padB: padB1,
+  xMin: 0, xMax: maxT, xTicks: 6,
+  yMin: 0, yMax: yMax1, yTicks: 5,
+  xLabel: "Simulation Time t [s] (15-min calibration ends at 900 s)",
+  yLabel: "Occupancy [%]",
+  yFormatter: v => `${Math.round(v)}%`
+ });
+
+ const calX = padL1 + (900 / maxT) * w1;
  g1.strokeStyle = "#9aa4b6";
  g1.setLineDash([4 * r, 4 * r]);
- g1.beginPath(); g1.moveTo(calX, padT); g1.lineTo(calX, padT + h1); g1.stroke();
+ g1.beginPath(); g1.moveTo(calX, padT1); g1.lineTo(calX, padT1 + h1); g1.stroke();
  g1.setLineDash([]);
+
+ // Always draw horizontal reference lines across the full width (t = 0 to maxT) for S1 & S2 Max Occupancy
+ const drawHorizLine = (val, maxVal, padL, padT, plotW, plotH, color, dash) => {
+  const py = padT + plotH - (Math.min(maxVal, Math.max(0, val)) / maxVal) * plotH;
+  g1.save();
+  g1.strokeStyle = color;
+  g1.lineWidth = 2 * r;
+  g1.setLineDash(dash);
+  g1.beginPath();
+  g1.moveTo(padL, py);
+  g1.lineTo(padL + plotW, py);
+  g1.stroke();
+  g1.restore();
+ };
+ drawHorizLine(P.ocrit2, yMax1, padL1, padT1, w1, h1, "#e5322d", [5 * r, 3 * r]);
+ drawHorizLine(P.ocrit1, yMax1, padL1, padT1, w1, h1, "#10b981", [4 * r, 3 * r]);
 
  if (hist.length > 0) {
   const plotLine = (key, color, dash = []) => {
@@ -1282,36 +1563,43 @@ function drawMeterCharts() {
    g1.setLineDash(dash);
    g1.beginPath();
    hist.forEach((pt, idx) => {
-    const px = padL + (pt.t / maxT) * w1;
-    const py = padT + h1 - (Math.min(50, pt[key]) / 50) * h1;
+    const px = padL1 + (pt.t / maxT) * w1;
+    const py = padT1 + h1 - (Math.min(yMax1, pt[key]) / yMax1) * h1;
     if (idx === 0) g1.moveTo(px, py); else g1.lineTo(px, py);
    });
    g1.stroke();
    g1.setLineDash([]);
   };
-  plotLine("o_max", "#e5322d", [5 * r, 3 * r]);
   plotLine("o_dem", "#f59e0b");
   plotLine("o_ctrl", "#2f6fed");
+  plotLine("o_occ1", "#8b5cf6");
  }
 
  // --- Figure 2: n_max & Waiting Vehicles vs Time ---
- g2.clearRect(0, 0, rm2.width, rm2.height);
- const w2 = rm2.width - padL - padR, h2 = rm2.height - padT - padB;
- g2.strokeStyle = line;
- g2.lineWidth = 1;
- g2.strokeRect(padL, padT, w2, h2);
-
- g2.fillStyle = "#10b981"; g2.fillRect(padL, 8 * r, 10 * r, 3 * r);
- g2.fillStyle = mut; g2.fillText("n_max (Ramp Storage Cap)", padL + 14 * r, 13 * r);
- g2.fillStyle = "#8b5cf6"; g2.fillRect(padL + 165 * r, 8 * r, 10 * r, 3 * r);
- g2.fillStyle = mut; g2.fillText("Waiting Ramp Vehicles", padL + 179 * r, 13 * r);
-
  const peakN = hist.reduce((m, pt) => Math.max(m, pt.n_max, pt.n_wait), Math.max(60, P.nmax));
  const yMax2 = Math.max(80, Math.ceil(peakN / 10) * 10);
- g2.fillText(String(yMax2), 10 * r, padT + 6 * r);
- g2.fillText(String(yMax2 / 2), 10 * r, padT + h2 / 2 + 4 * r);
- g2.fillText("0", 16 * r, padT + h2);
- g2.fillText(`Time: 0 to ${Math.round(maxT)} s`, padL, rm2.height - 5 * r);
+ const padL2 = 48 * r, padR2 = 14 * r, padT2 = 12 * r, padB2 = 34 * r;
+ const { plotW: w2, plotH: h2 } = drawAxesFrame(g2, rm2.width, rm2.height, r, {
+  padL: padL2, padR: padR2, padT: padT2, padB: padB2,
+  xMin: 0, xMax: maxT, xTicks: 6,
+  yMin: 0, yMax: yMax2, yTicks: 5,
+  xLabel: "Simulation Time t [s]",
+  yLabel: "Queue Length [vehicles]"
+ });
+
+ // Draw horizontal reference line across full width for n_max
+ {
+  const pyNmax = padT2 + h2 - (Math.min(yMax2, Math.max(0, P.nmax)) / yMax2) * h2;
+  g2.save();
+  g2.strokeStyle = "#10b981";
+  g2.lineWidth = 2 * r;
+  g2.setLineDash([5 * r, 3 * r]);
+  g2.beginPath();
+  g2.moveTo(padL2, pyNmax);
+  g2.lineTo(padL2 + w2, pyNmax);
+  g2.stroke();
+  g2.restore();
+ }
 
  if (hist.length > 0) {
   const plotLine2 = (key, color, dash = []) => {
@@ -1320,14 +1608,13 @@ function drawMeterCharts() {
    g2.setLineDash(dash);
    g2.beginPath();
    hist.forEach((pt, idx) => {
-    const px = padL + (pt.t / maxT) * w2;
-    const py = padT + h2 - (Math.min(yMax2, pt[key]) / yMax2) * h2;
+    const px = padL2 + (pt.t / maxT) * w2;
+    const py = padT2 + h2 - (Math.min(yMax2, pt[key]) / yMax2) * h2;
     if (idx === 0) g2.moveTo(px, py); else g2.lineTo(px, py);
    });
    g2.stroke();
    g2.setLineDash([]);
   };
-  plotLine2("n_max", "#10b981", [5 * r, 3 * r]);
   plotLine2("n_wait", "#8b5cf6");
  }
 }
@@ -1335,36 +1622,19 @@ function drawMeterCharts() {
 // --- Audit Chart: Sensor 2 Data vs Simulation Ground Truth ---
 function drawAuditChart() {
  const r = devicePixelRatio || 1;
- const mut = cs.getPropertyValue("--mut").trim() || "#5b6577";
- const line = cs.getPropertyValue("--line").trim() || "#d7dbe3";
- const padL = 42 * r, padR = 38 * r, padT = 26 * r, padB = 22 * r;
-
- gaud.clearRect(0, 0, aud.width, aud.height);
- const w = aud.width - padL - padR, h = aud.height - padT - padB;
- gaud.strokeStyle = line;
- gaud.lineWidth = 1;
- gaud.strokeRect(padL, padT, w, h);
-
- gaud.font = (10 * r) + "px system-ui";
- gaud.fillStyle = "#2f6fed"; gaud.fillRect(padL, 8 * r, 10 * r, 3 * r);
- gaud.fillStyle = mut; gaud.fillText("Sensor 2 Flow (veh/h)", padL + 14 * r, 13 * r);
- gaud.fillStyle = "#94a3b8"; gaud.fillRect(padL + 135 * r, 8 * r, 10 * r, 3 * r);
- gaud.fillStyle = mut; gaud.fillText("Total Demand", padL + 149 * r, 13 * r);
- gaud.fillStyle = "#10b981"; gaud.fillRect(padL + 230 * r, 8 * r, 10 * r, 3 * r);
- gaud.fillStyle = mut; gaud.fillText("Sensor 2 Spd (km/h)", padL + 244 * r, 13 * r);
- gaud.fillStyle = "#f59e0b"; gaud.fillRect(padL + 355 * r, 8 * r, 10 * r, 3 * r);
- gaud.fillStyle = mut; gaud.fillText("Sim Truth Spd", padL + 369 * r, 13 * r);
-
- gaud.fillText("2800", 6 * r, padT + 6 * r);
- gaud.fillText("1400", 6 * r, padT + h / 2 + 4 * r);
- gaud.fillText("0", 18 * r, padT + h);
- gaud.fillText("140 km/h", aud.width - 36 * r, padT + 6 * r);
- gaud.fillText("70", aud.width - 28 * r, padT + h / 2 + 4 * r);
- gaud.fillText("0", aud.width - 24 * r, padT + h);
-
  const hist = ALINEA.auditHistory;
  const maxT = Math.max(600, hist.length ? hist[hist.length - 1].t : 600);
- gaud.fillText(`Time: 0 to ${Math.round(maxT)} s (Sensor 2 @ 3500 m vs Ground Truth)`, padL, aud.height - 5 * r);
+ const padL = 52 * r, padR = 52 * r, padT = 12 * r, padB = 34 * r;
+
+ const { plotW: w, plotH: h } = drawAxesFrame(gaud, aud.width, aud.height, r, {
+  padL, padR, padT, padB,
+  xMin: 0, xMax: maxT, xTicks: 6,
+  yMin: 0, yMax: 2800, yTicks: 4,
+  xLabel: "Simulation Time t [s] (Sensor 2 @ x = 2400 m)",
+  yLabel: "Flow [veh/h]",
+  yRightMax: 140,
+  yRightLabel: "Speed [km/h]"
+ });
 
  if (hist.length > 0) {
   const plotAudit = (key, maxVal, color, dash = []) => {
@@ -1390,39 +1660,33 @@ function drawAuditChart() {
 // --- Individual Vehicle Probe Chart (Gap, Speed, Acceleration) ---
 function drawVehicleProbeChart() {
  const r = devicePixelRatio || 1;
- const mut = cs.getPropertyValue("--mut").trim() || "#5b6577";
- const line = cs.getPropertyValue("--line").trim() || "#d7dbe3";
- const padL = 38 * r, padR = 12 * r, padT = 26 * r, padB = 22 * r;
-
- gveh.clearRect(0, 0, vehPlot.width, vehPlot.height);
- const w = vehPlot.width - padL - padR, h = vehPlot.height - padT - padB;
- gveh.strokeStyle = line;
- gveh.lineWidth = 1;
- gveh.strokeRect(padL, padT, w, h);
-
- gveh.font = (10 * r) + "px system-ui";
- gveh.fillStyle = "#2f6fed"; gveh.fillRect(padL, 8 * r, 10 * r, 3 * r);
- gveh.fillStyle = mut; gveh.fillText("Speed (0–150 km/h)", padL + 14 * r, 13 * r);
- gveh.fillStyle = "#10b981"; gveh.fillRect(padL + 125 * r, 8 * r, 10 * r, 3 * r);
- gveh.fillStyle = mut; gveh.fillText("Gap (0–150 m)", padL + 139 * r, 13 * r);
- gveh.fillStyle = "#ef4444"; gveh.fillRect(padL + 225 * r, 8 * r, 10 * r, 3 * r);
- gveh.fillStyle = mut; gveh.fillText("Accel (-9 to +3 m/s²)", padL + 239 * r, 13 * r);
-
- gveh.fillText("150", 10 * r, padT + 6 * r);
- gveh.fillText("75", 14 * r, padT + h / 2 + 4 * r);
- gveh.fillText("0", 18 * r, padT + h);
-
  const tr = vehTraces.get(trackedVehId);
- if (!tr || tr.pts.length === 0) {
-  gveh.fillText("Waiting for vehicle telemetry...", padL + 10 * r, padT + h / 2);
+ const pts = tr ? tr.pts : [];
+ const t0 = pts.length > 0 ? pts[0].t : 0;
+ const t1 = pts.length > 0 ? Math.max(t0 + 30, pts[pts.length - 1].t) : 30;
+ const lastPt = pts.length > 0 ? pts[pts.length - 1] : null;
+
+ const padL = 48 * r, padR = 14 * r, padT = 12 * r, padB = 34 * r;
+ const xTitle = lastPt
+  ? `Time t [s] — Veh #${tr.id} (${tr.origin === "R" ? "Ramp" : "Main"}, v=${lastPt.speedKmh.toFixed(1)} km/h, s=${lastPt.gap.toFixed(1)} m, a=${lastPt.acc.toFixed(2)} m/s²)`
+  : "Simulation Time t [s]";
+
+ const { plotW: w, plotH: h } = drawAxesFrame(gveh, vehPlot.width, vehPlot.height, r, {
+  padL, padR, padT, padB,
+  xMin: t0, xMax: t1, xTicks: 6,
+  yMin: 0, yMax: 150, yTicks: 5,
+  xLabel: xTitle,
+  yLabel: "Speed [km/h] / Gap [m]"
+ });
+
+ if (pts.length === 0) {
+  const mut = cs.getPropertyValue("--mut").trim() || "#5b6577";
+  gveh.fillStyle = mut;
+  gveh.font = (11 * r) + "px system-ui";
+  gveh.textAlign = "center";
+  gveh.fillText("Waiting for vehicle telemetry...", padL + w / 2, padT + h / 2);
   return;
  }
-
- const pts = tr.pts;
- const t0 = pts[0].t;
- const t1 = Math.max(t0 + 30, pts[pts.length - 1].t);
- const lastPt = pts[pts.length - 1];
- gveh.fillText(`Veh #${tr.id} (${tr.origin === "R" ? "Ramp" : "Main"}, agg=${tr.agg.toFixed(2)}, T=${tr.T.toFixed(2)}s, a=${tr.a.toFixed(2)}m/s²) | Now: v=${lastPt.speedKmh.toFixed(1)} km/h, s=${lastPt.gap.toFixed(1)} m, a=${lastPt.acc.toFixed(2)} m/s²`, padL, vehPlot.height - 5 * r);
 
  const plotSeries = (fnY, color) => {
   gveh.strokeStyle = color;
@@ -1629,7 +1893,7 @@ function drawRoadScene(ctx, width, height, x0, x1, trueScale) {
  }
  ctx.fillRect(X(C.xr0) - 4, yR + dy - 4, 8, 8);
 
- // Detector loop icons at Sensor 1 (xr0 = 1350 m) and Sensor 2 (3500 m, ~1 mile downstream of meter)
+ // Detector loop icons at Sensor 1 (xr0 = 1350 m) and Sensor 2 (2400 m, 400 m downstream of merge end)
  drawDetectorIcon(ctx, X(C.xr0), yR + dy, "Sensor 1", `Occ ${(ALINEA.lastOcc1 * 100).toFixed(0)}%`);
  drawDetectorIcon(ctx, X(C.xsens2), yM, "Sensor 2", `Occ ${(ALINEA.lastOcc2 * 100).toFixed(0)}%`);
 
@@ -1643,8 +1907,8 @@ function drawRoadScene(ctx, width, height, x0, x1, trueScale) {
  const yT = yM - lw / 2 - 10;
  ctx.fillText("Highway 1750 m", X(875), yT);
  ctx.fillText("Merge 250 m", X(1875), yT);
- ctx.fillText("Highway 1500 m", X(2750), yT);
- ctx.fillText("Highway 1750 m", X(4375), yT);
+ ctx.fillText("Highway 400 m", X(2200), yT);
+ ctx.fillText("Highway 2850 m", X(3825), yT);
  ctx.fillText("On-ramp 400 m", X(C.xr0) + 45, yR + dy + 22);
 
  // Distance axis ticks
@@ -1721,9 +1985,9 @@ function draw() {
  const [x0, x1] = full ? [-60, C.xend + 60] : [1050, 2700];
  drawRoadScene(g, W, H, x0, x1, false);
 
- // Second Canvas: Dedicated Zoomed Corridor View (1300 to 2150 m) with 1:1 true-scale cars
+ // Second Canvas: Dedicated Zoomed Corridor View (1300 to 2500 m) with 1:1 true-scale cars & Sensor 2
  if (Wz > 0 && Hz > 0) {
-  drawRoadScene(gz, Wz, Hz, 1300, 2150, true);
+  drawRoadScene(gz, Wz, Hz, 1300, 2500, true);
  }
 }
 
@@ -1839,9 +2103,9 @@ $("bTab").onclick = () => {
  if (!window.open(u, "_blank")) {
   const a = document.createElement("a");
   a.href = u;
-  a.download = "onramp_sim.html";
+  a.download = "onramp_sim_400m.html";
   a.click();
-  $("msg").textContent = "Pop-ups are blocked here, so the file was downloaded as onramp_sim.html.";
+  $("msg").textContent = "Pop-ups are blocked here, so the file was downloaded as onramp_sim_400m.html.";
  }
 };
 
