@@ -1,0 +1,2135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>On-ramp bottleneck – interactive traffic simulation</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E%F0%9F%9A%97%3C/text%3E%3C/svg%3E">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f5f6f8;--card:#fff;--fg:#1d2433;--mut:#5b6577;--line:#d7dbe3;--road:#3b4252;--mark:#e8ecf3;--zone:rgba(240,138,75,.2);--acc:#2f6fed;--grass:#e9efe6;--chart:#fafbfc}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151c;--card:#1b2029;--fg:#e8ecf3;--mut:#9aa4b6;--line:#2c3340;--road:#0d0f14;--mark:#6b7487;--zone:rgba(240,138,75,.25);--acc:#6c9bff;--grass:#18221a;--chart:#10131a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:1250px;margin:0 auto;padding:12px}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+h1{font-size:18px;margin:0}
+.btns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.primary{background:var(--acc);color:#fff;border-color:var(--acc)}
+button.danger{border-color:#d9534f;color:#d9534f}
+button.on{background:#d9534f;color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px}
+#cv{display:block;width:100%;height:300px;border-radius:8px}
+#cvZoom{display:block;width:100%;height:200px;border-radius:8px;margin-top:8px;border:1px solid var(--line)}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px}
+.charts canvas{display:block;width:100%;height:255px;background:var(--chart);border:1px solid var(--line);border-radius:8px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11.5px;color:var(--mut);margin:4px 0 6px;align-items:center}
+.leg-item{display:inline-flex;align-items:center;gap:5px}
+.leg-swatch{display:inline-block;width:14px;height:3px;border-radius:1px}
+.leg-swatch.dash{background:none !important;border-top:2px dashed currentColor;height:0}
+.leg-swatch.dot{width:8px;height:8px;border-radius:50%}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}
+.stat span{display:block;color:var(--mut);font-size:12px}
+.stat b{font-size:16px;font-variant-numeric:tabular-nums}
+.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px 22px}
+.row{margin-bottom:8px}
+.row label{display:flex;justify-content:space-between;color:var(--mut);font-size:13px;align-items:center}
+.row output{color:var(--fg);font-weight:600}
+.row.c label,.row.s label{color:var(--fg)}
+.num-ctrl{display:inline-flex;align-items:center;gap:4px}
+.num-ctrl input[type=number]{width:82px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;text-align:right}
+.step-btn{padding:2px 7px;border-radius:5px;font-size:12px;line-height:1.2}
+input[type=range]{width:100%;accent-color:var(--acc)}
+select{padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit}
+.note{color:var(--mut);font-size:12px;margin:6px 2px 0}
+h2{font-size:12px;margin:0 0 6px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:8px}
+th,td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--mut);font-weight:600;font-size:12px}
+.param-btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.pending-tag{color:#d97706;font-weight:600;font-size:12px;margin-left:auto}
+.seed-box{display:inline-flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:12px}
+.seed-box input{width:95px;border:1px solid var(--line);border-radius:5px;padding:2px 5px;background:var(--card);color:var(--fg);font-family:monospace}
+.badge{display:inline-block;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:600;background:var(--bg);border:1px solid var(--line);margin-left:6px}
+.badge.on{background:rgba(34,197,94,.15);color:#16a34a;border-color:#22c55e}
+.badge.off{background:rgba(239,68,68,.12);color:#dc2626;border-color:#ef4444}
+.badge.cal{background:rgba(245,158,11,.15);color:#d97706;border-color:#f59e0b}
+.probe-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px;font-size:12px;color:var(--mut)}
+.probe-bar select,.probe-bar input{font-size:12px;padding:3px 6px}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <h1>On-ramp bottleneck – interactive traffic simulation (Enhanced IDM + CAH)</h1>
+ <div class="btns">
+ <div class="seed-box" title="PRNG Seed for reproducible runs">
+ <span>Seed:</span>
+ <input type="number" id="seedInp" step="1">
+ <button id="bNewSeed" class="step-btn" title="Generate new random seed">🎲</button>
+ </div>
+ <button id="bPause" class="primary">Pause</button>
+ <button id="bReset">Reset</button>
+ <button id="bView">Zoom to merge</button>
+ <button id="bCrash" class="danger">Crash!</button>
+ <button id="bTab">Open in new tab ↗</button>
+ </div>
+</header>
+
+<div class="card">
+ <canvas id="cv"></canvas>
+ <h2 style="margin-top:10px">Zoomed Merge &amp; Corridor View (True 1:1 Vehicle Scale: Length × Width)</h2>
+ <canvas id="cvZoom"></canvas>
+ <p class="note" id="msg">One-directional highway with an on-ramp merging at 1750 m (250 m merge lane) governed by Enhanced IDM with Constant-Acceleration Heuristic (CAH, Kesting et al. 2010). Detectors: Sensor 1 (ramp entry 1350 m), Detector 2 (downstream mainline 2400 m), and Detector 3 (reporting-only upstream mainline 1350 m).</p>
+</div>
+
+<div class="card"><div class="stats" id="stats"></div></div>
+
+<div class="card charts">
+ <div>
+ <h2 id="tsTitle">Time–Space &amp; Shockwave Fronts (15-min Window 1)</h2>
+ <div class="legend">
+ <span class="leg-item"><span class="leg-swatch" style="background:linear-gradient(90deg,#c22525,#c2a825,#25a844)"></span>Speed (0 → v₀)</span>
+ <span class="leg-item"><span class="leg-swatch" style="background:#d946ef"></span>Shockwave Front (&lt;35 km/h)</span>
+ <span class="leg-item"><span class="leg-swatch" style="background:#e5322d"></span>Crash</span>
+ </div>
+ <canvas id="ts"></canvas>
+ </div>
+ <div>
+ <h2>Unified Fundamental Diagram (IDM Equilibrium &amp; Greenshields Fit)</h2>
+ <div class="legend">
+ <span class="leg-item"><span class="leg-swatch dash" style="color:#ef4444"></span>IDM Equilibrium Curve</span>
+ <span class="leg-item"><span class="leg-swatch" style="background:#10b981"></span>Greenshields Fit q = v_f·k(1 − k/k_j)</span>
+ <span class="leg-item"><span class="leg-swatch dot" style="background:#2f6fed"></span>Detector 2 (2400 m)</span>
+ <span class="leg-item"><span class="leg-swatch dot" style="background:#f59e0b"></span>Detector 3 (1350 m)</span>
+ <span class="leg-item"><span class="leg-swatch dot" style="background:#e5322d"></span>Greenshields Capacity Apex</span>
+ </div>
+ <canvas id="fd"></canvas>
+ <p class="note" id="greenCapNote">Projected Capacity (Greenshields): Collecting detector samples (need ≥ 2 distinct points)...</p>
+ </div>
+</div>
+
+<div class="card charts">
+ <div>
+ <h2>Ramp Metering Figure 1: Detector Occupancy <span id="meterBadge" class="badge off">Meter OFF</span></h2>
+ <div class="legend">
+ <span class="leg-item"><span class="leg-swatch dash" style="color:#e5322d"></span>S2 Max Occ (o_crit)</span>
+ <span class="leg-item"><span class="leg-swatch dash" style="color:#10b981"></span>S1 Max Occ</span>
+ <span class="leg-item"><span class="leg-swatch" style="background:#f59e0b"></span>S2 Demand Occ</span>
+ <span class="leg-item"><span class="leg-swatch" style="background:#2f6fed"></span>S2 Controlled Occ</span>
+ <span class="leg-item"><span class="leg-swatch" style="background:#8b5cf6"></span>S1 Ramp Entry Occ</span>
+ </div>
+ <canvas id="rm1"></canvas>
+ </div>
+ <div>
+ <h2>Ramp Metering Figure 2: Ramp Queue &amp; Storage Cap</h2>
+ <div class="legend">
+ <span class="leg-item"><span class="leg-swatch dash" style="color:#10b981"></span>n_max (Ramp Storage Cap)</span>
+ <span class="leg-item"><span class="leg-swatch" style="background:#8b5cf6"></span>Waiting Ramp Vehicles</span>
+ </div>
+ <canvas id="rm2"></canvas>
+ </div>
+</div>
+
+<div class="card charts">
+ <div>
+ <h2>Sensor Audit: Detector 2 vs Ground Truth (60 s Intervals)</h2>
+ <div class="legend">
+ <span class="leg-item"><span class="leg-swatch" style="background:#2f6fed"></span>Detector 2 Flow (left)</span>
+ <span class="leg-item"><span class="leg-swatch dash" style="color:#94a3b8"></span>Total Demand (left)</span>
+ <span class="leg-item"><span class="leg-swatch" style="background:#10b981"></span>Detector 2 Speed (right)</span>
+ <span class="leg-item"><span class="leg-swatch dash" style="color:#f59e0b"></span>Ground Truth Speed (right)</span>
+ </div>
+ <canvas id="aud"></canvas>
+ </div>
+ <div>
+ <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:2px">
+ <h2 style="margin:0">Individual Vehicle Trajectory Probe</h2>
+ <div class="probe-bar" style="margin:0">
+ <label>Vehicle ID: <select id="vehSelect"></select></label>
+ <button id="bPinVeh" class="step-btn" title="Track latest entering vehicle">Track Latest</button>
+ </div>
+ </div>
+ <div class="legend">
+ <span class="leg-item"><span class="leg-swatch" style="background:#2f6fed"></span>Speed (0–150 km/h)</span>
+ <span class="leg-item"><span class="leg-swatch" style="background:#10b981"></span>Gap (0–150 m)</span>
+ <span class="leg-item"><span class="leg-swatch" style="background:#ef4444"></span>Acceleration (−9 to +3 m/s²)</span>
+ </div>
+ <canvas id="vehPlot"></canvas>
+ </div>
+</div>
+
+<div class="card">
+ <h2>IDM &amp; CAH driver parameters – edit, then press Apply &amp; reset</h2>
+ <div class="tbl-wrap">
+ <table>
+ <thead>
+ <tr>
+ <th>Parameter</th>
+ <th>Symbol</th>
+ <th>Unit</th>
+ <th>Mean μ</th>
+ <th>Std dev σ</th>
+ <th>Min</th>
+ <th>Max</th>
+ </tr>
+ </thead>
+ <tbody id="paramBody"></tbody>
+ </table>
+ </div>
+ <p class="note">Each car draws aggressiveness <i>agg</i>, v₀, s₀, and b from a bounded normal distribution (mean μ, std dev σ, truncated to [min, max]). Aggressiveness maps T = T_max − agg·(T_max − T_min) and a = a_min + agg·(a_max − a_min). Coolness factor <i>c</i> blends standard IDM with Kesting et al. (2010) Constant-Acceleration Heuristic (CAH) to eliminate harsh braking on cut-ins (set c = 0 for pure IDM). Edits take effect on Reset.</p>
+ <div class="param-btns">
+ <button id="bApply" class="primary">Apply &amp; reset</button>
+ <button id="bIdentical">Identical drivers (σ = 0)</button>
+ <button id="bDefaults">Restore defaults</button>
+ <span class="pending-tag" id="pendingTag"></span>
+ </div>
+</div>
+
+<div class="card"><div class="groups" id="ctrl"></div></div>
+</main>
+
+<script>
+"use strict";
+
+// Constants
+const C = {
+ x0: 0,
+ xr0: 1350, // Ramp start & Sensor 1
+ xsens3: 1350, // Detector 3: reporting-only mainline sensor 400 m behind start of acceleration lane (1750 - 400)
+ xms: 1750, // Merge lane start & meter stop line
+ xme: 2000, // Merge lane end
+ xdens0: 2250, // Density window start
+ xdens1: 3250, // Density window end
+ xs: 2750, // Count station
+ xcrash: 2600, // Manual crash target
+ xsens2: 2400, // Marker node & Detector 2 (400 m downstream of merge end)
+ xend: 5250, // Mainline end
+ vehWidth: 2.0 // Standard vehicle width (m) for 1:1 true-scale zoomed view
+};
+
+// Default Driver & Global Parameters (includes Kesting et al. 2010 CAH coolness factor c)
+const DEFAULT_DIST = {
+ agg: { label: "Aggressiveness index", symbol: "agg", unit: "–", mu: 0.50, sd: 0.10, min: 0.35, max: 0.65, step: 0.05 },
+ v0: { label: "Desired speed", symbol: "v₀", unit: "km/h", mu: 120, sd: 12, min: 96, max: 144, step: 1 },
+ T: { label: "Desired time gap (from agg)", symbol: "T", unit: "s", mu: 1.0, sd: 0.3, min: 0.5, max: 1.6, step: 0.05 },
+ s0: { label: "Minimum gap", symbol: "s₀", unit: "m", mu: 2.0, sd: 0.45, min: 1.1, max: 2.9, step: 0.1 },
+ a: { label: "Max acceleration (from agg)", symbol: "a", unit: "m/s²", mu: 1.0, sd: 0.35, min: 0.3, max: 1.7, step: 0.05 },
+ b: { label: "Comfortable deceleration", symbol: "b", unit: "m/s²", mu: 1.5, sd: 0.4, min: 0.7, max: 2.3, step: 0.05 }
+};
+
+const DEFAULT_GLOB = {
+ delta: { label: "Acceleration exponent", symbol: "δ", unit: "–", val: 4.0, min: 1.0, max: 10.0, step: 0.5 },
+ len: { label: "Vehicle length", symbol: "l", unit: "m", val: 5.0, min: 2.0, max: 15.0, step: 0.5 },
+ rcap: { label: "Ramp speed limit", symbol: "v_ramp", unit: "km/h", val: 90, min: 30, max: 130, step: 5 },
+ cool: { label: "CAH coolness factor (0 = pure IDM)", symbol: "c", unit: "–", val: 0.99, min: 0.0, max: 1.0, step: 0.01 }
+};
+
+let activeDist = JSON.parse(JSON.stringify(DEFAULT_DIST));
+let pendingDist = JSON.parse(JSON.stringify(DEFAULT_DIST));
+let activeGlob = JSON.parse(JSON.stringify(DEFAULT_GLOB));
+let pendingGlob = JSON.parse(JSON.stringify(DEFAULT_GLOB));
+
+// Live Scenario & Control Parameters
+const P = {
+ qin: 1700,
+ qr: 600,
+ bs: 2.0,
+ forced: 0,
+ meter: 0,
+ rate: 600,
+ ocrit1: 65,
+ ocrit2: 22,
+ nmax: 57,
+ k0: 12,
+ speed: 8
+};
+
+const DEFS = [
+ ["Demand (Constant)", [
+ ["qin", "Mainline demand", "veh/h", 200, 2600, 50],
+ ["qr", "On-ramp demand", "veh/h", 0, 1200, 25]
+ ]],
+ ["Merge and ramp", [
+ ["bs", "Safe braking limit b_safe", "m/s²", 0.5, 4.0, 0.1],
+ ["forced", "Forced merge at end of merge lane", "chk"],
+ ["meter", "Dynamic ALINEA ramp meter", "chk"],
+ ["rate", "Base / max meter release rate", "veh/h", 240, 900, 30],
+ ["ocrit1", "Sensor 1 max allowable occupancy (queue override)", "%", 10, 95, 1],
+ ["ocrit2", "Detector 2 max allowable occupancy o_crit (ALINEA)", "%", 5, 50, 1],
+ ["nmax", "Ramp storage cap n_max (ALINEA)", "veh", 5, 100, 1]
+ ]],
+ ["Run", [
+ ["k0", "Initial density (on Reset)", "veh/km/lane", 0, 30, 1],
+ ["speed", "Simulation speed", "×", 1, 30, 1]
+ ]]
+];
+
+const $ = id => document.getElementById(id);
+
+// Seeded PRNG (Mulberry32)
+let currentSeed = Math.floor(Math.random() * 900000) + 100000;
+let rngState = currentSeed;
+$("seedInp").value = currentSeed;
+
+function setSeed(s) {
+ currentSeed = (Math.floor(Number(s)) || 123456) >>> 0;
+ $("seedInp").value = currentSeed;
+ rngState = currentSeed;
+}
+
+function rnd() {
+ let t = rngState += 0x6D2B79F5;
+ t = Math.imul(t ^ (t >>> 15), t | 1);
+ t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+ return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+function gauss() {
+ let u = 0;
+ for (let i = 0; i < 6; i++) u += rnd();
+ return (u - 3) * 1.414;
+}
+
+function truncNormal(mean, sd, lo, hi) {
+ if (lo > hi) { const tmp = lo; lo = hi; hi = tmp; }
+ const clamp = x => Math.min(hi, Math.max(lo, x));
+ if (!(sd > 0)) return clamp(mean);
+ for (let i = 0; i < 50; i++) {
+ const x = mean + sd * gauss();
+ if (x >= lo && x <= hi) return x;
+ }
+ return clamp(mean);
+}
+
+// Build Driver Parameter Table
+function renderParamTable() {
+ const tbody = $("paramBody");
+ tbody.innerHTML = "";
+
+ const makeNumControl = (val, step, min, max, onChange) => {
+ const wrap = document.createElement("div");
+ wrap.className = "num-ctrl";
+ const dec = document.createElement("button");
+ dec.type = "button";
+ dec.className = "step-btn";
+ dec.textContent = "−";
+ const inp = document.createElement("input");
+ inp.type = "number";
+ inp.step = step;
+ inp.value = Number(val.toFixed(4));
+ const inc = document.createElement("button");
+ inc.type = "button";
+ inc.className = "step-btn";
+ inc.textContent = "+";
+
+ const commit = newVal => {
+ let v = parseFloat(newVal);
+ if (isNaN(v)) v = val;
+ if (min !== undefined) v = Math.max(min, v);
+ if (max !== undefined) v = Math.min(max, v);
+ v = Math.round(v * 10000) / 10000;
+ inp.value = v;
+ onChange(v);
+ markPending();
+ };
+
+ dec.onclick = () => commit(parseFloat(inp.value) - step);
+ inc.onclick = () => commit(parseFloat(inp.value) + step);
+ inp.onchange = () => commit(inp.value);
+
+ wrap.append(dec, inp, inc);
+ return wrap;
+ };
+
+ for (const key of Object.keys(pendingDist)) {
+ const d = pendingDist[key];
+ const tr = document.createElement("tr");
+ tr.innerHTML = `<td>${d.label}</td><td>${d.symbol}</td><td>${d.unit}</td>`;
+ for (const field of ["mu", "sd", "min", "max"]) {
+ const td = document.createElement("td");
+ const floorVal = field === "sd" ? 0 : undefined;
+ td.appendChild(makeNumControl(d[field], d.step, floorVal, undefined, v => { d[field] = v; }));
+ tr.appendChild(td);
+ }
+ tbody.appendChild(tr);
+ }
+
+ for (const key of Object.keys(pendingGlob)) {
+ const gObj = pendingGlob[key];
+ const tr = document.createElement("tr");
+ tr.innerHTML = `<td>${gObj.label}</td><td>${gObj.symbol}</td><td>${gObj.unit}</td>`;
+ const tdVal = document.createElement("td");
+ tdVal.appendChild(makeNumControl(gObj.val, gObj.step, gObj.min, gObj.max, v => { gObj.val = v; }));
+ const tdNote = document.createElement("td");
+ tdNote.colSpan = 3;
+ tdNote.style.color = "var(--mut)";
+ tdNote.textContent = "single value for all cars";
+ tr.append(tdVal, tdNote);
+ tbody.appendChild(tr);
+ }
+}
+
+function markPending() {
+ $("pendingTag").textContent = "Changes pending – press Apply & reset";
+}
+
+function clearPending() {
+ $("pendingTag").textContent = "";
+}
+
+$("bApply").onclick = () => {
+ const oldGeomNmax = Math.floor((C.xms - C.xr0) / (activeGlob.len.val + activeDist.s0.mu));
+ activeDist = JSON.parse(JSON.stringify(pendingDist));
+ activeGlob = JSON.parse(JSON.stringify(pendingGlob));
+ const newGeomNmax = Math.floor((C.xms - C.xr0) / (activeGlob.len.val + activeDist.s0.mu));
+ if (P.nmax === oldGeomNmax && newGeomNmax !== oldGeomNmax) {
+ P.nmax = newGeomNmax;
+ if ($("n_nmax")) $("n_nmax").value = newGeomNmax;
+ if ($("r_nmax")) $("r_nmax").value = newGeomNmax;
+ }
+ clearPending();
+ reset();
+ $("msg").textContent = "Parameters applied and simulation reset.";
+};
+
+$("bIdentical").onclick = () => {
+ for (const k of Object.keys(pendingDist)) pendingDist[k].sd = 0;
+ renderParamTable();
+ markPending();
+};
+
+$("bDefaults").onclick = () => {
+ pendingDist = JSON.parse(JSON.stringify(DEFAULT_DIST));
+ pendingGlob = JSON.parse(JSON.stringify(DEFAULT_GLOB));
+ renderParamTable();
+ markPending();
+};
+
+// Build Scenario & Control Sliders/Inputs
+for (const [gTitle, items] of DEFS) {
+ const d = document.createElement("div");
+ d.innerHTML = `<h2>${gTitle}</h2>`;
+ for (const it of items) {
+ const k = it[0], r = document.createElement("div");
+ r.className = "row";
+ if (it[2] === "chk") {
+ r.classList.add("c");
+ r.innerHTML = `<label><span>${it[1]}</span><input type="checkbox" id="s_${k}" ${P[k] ? "checked" : ""}></label>`;
+ r.querySelector("input").oninput = e => {
+ P[k] = e.target.checked ? 1 : 0;
+ if (k === "meter") updateMeterBadge();
+ };
+ } else {
+ r.innerHTML = `<label><span>${it[1]}</span><span class="num-ctrl"><input type="number" id="n_${k}" min="${it[3]}" max="${it[4]}" step="${it[5]}" value="${P[k]}" style="width:72px"><span>${it[2]}</span></span></label><input type="range" id="r_${k}" min="${it[3]}" max="${it[4]}" step="${it[5]}" value="${P[k]}">`;
+ const rng = r.querySelector("input[type=range]");
+ const num = r.querySelector("input[type=number]");
+ const sync = val => {
+ const parsed = Number(val);
+ let v = Math.max(it[3], Math.min(it[4], Number.isFinite(parsed) ? parsed : it[3]));
+ P[k] = v;
+ rng.value = v;
+ num.value = v;
+ if (k === "ocrit1") {
+ ALINEA.o_crit1 = v / 100;
+ if (typeof drawMeterCharts === "function") drawMeterCharts();
+ } else if (k === "ocrit2") {
+ ALINEA.o_crit2 = v / 100;
+ if (typeof drawMeterCharts === "function") drawMeterCharts();
+ } else if (k === "nmax") {
+ if (typeof drawMeterCharts === "function") drawMeterCharts();
+ }
+ };
+ rng.oninput = () => sync(rng.value);
+ num.onchange = () => sync(num.value);
+ num.oninput = () => {
+ const parsed = Number(num.value);
+ if (Number.isFinite(parsed) && parsed >= it[3] && parsed <= it[4]) {
+ P[k] = parsed;
+ rng.value = parsed;
+ if (k === "ocrit1") {
+ ALINEA.o_crit1 = parsed / 100;
+ if (typeof drawMeterCharts === "function") drawMeterCharts();
+ } else if (k === "ocrit2") {
+ ALINEA.o_crit2 = parsed / 100;
+ if (typeof drawMeterCharts === "function") drawMeterCharts();
+ } else if (k === "nmax") {
+ if (typeof drawMeterCharts === "function") drawMeterCharts();
+ }
+ }
+ };
+ }
+ d.appendChild(r);
+ }
+ $("ctrl").appendChild(d);
+}
+
+// 14 Statistics Tiles
+const SD = [
+ ["t", "Time"],
+ ["dm", "Demand (main + ramp)"],
+ ["n", "Cars on road"],
+ ["v", "Mean speed"],
+ ["q", "Downstream flow"],
+ ["rq", "Cars on ramp"],
+ ["uq", "Waiting to enter"],
+ ["mg", "Merges (forced)"],
+ ["cr", "Crashes"],
+ ["cl", "Decel clips"],
+ ["gap", "Min gap"],
+ ["vkt", "VKT"],
+ ["vht", "VHT"],
+ ["dl", "Delay"]
+];
+$("stats").innerHTML = SD.map(([k, l]) => `<div class="stat"><span>${l}</span><b id="st_${k}">–</b></div>`).join("");
+
+// ---------- Simulation Model ----------
+let t, L0, R, arr, pend, ev, exits, cnt, tok, G = true, S, manual, paused = false, full = true;
+let nextFD, nextTS, tsWin;
+let fdPoints = [];
+let nextVehId = 1;
+let trackedVehId = null;
+let autoTrackLatest = true;
+const vehTraces = new Map();
+
+// Sensor & ALINEA Ramp Metering State
+const SENS_LEN = 2.0;
+const ALINEA = {
+ Kr: 70,
+ o_crit1: 0.65,
+ o_crit2: 0.22,
+ calTime: 900,
+ interval: 60,
+ nextUpdate: 60,
+ s1_occTime: 0,
+ s1_speedSum: 0,
+ s1_count: 0,
+ s2_occTime: 0,
+ s2_speedSum: 0,
+ s2_count: 0,
+ s2_truthSpeedSum: 0,
+ s2_truthSamples: 0,
+ s3_occTime: 0,
+ s3_speedSum: 0,
+ s3_count: 0,
+ fd_s2_count: 0,
+ fd_s2_speedSum: 0,
+ fd_s3_count: 0,
+ fd_s3_speedSum: 0,
+ lastOcc1: 0,
+ lastOcc2: 0,
+ lastOcc3: 0,
+ lastFlow1: 0,
+ lastSpeed1: 0,
+ lastFlow2: 0,
+ lastSpeed2: 0,
+ lastFlow3: 0,
+ lastSpeed3: 0,
+ qr_cmd: 600,
+ overridden: false,
+ history: [],
+ auditHistory: []
+};
+
+function updateMeterBadge() {
+ const b = $("meterBadge");
+ if (!b) return;
+ if (!P.meter) {
+ b.className = "badge off";
+ b.textContent = "Meter OFF";
+ } else if (ALINEA.overridden) {
+ b.className = "badge off";
+ b.textContent = "Spillback Override (Flush)";
+ } else if (t < ALINEA.calTime) {
+ b.className = "badge cal";
+ b.textContent = `Calibrating (${Math.max(0, Math.ceil((ALINEA.calTime - t) / 60))}m left)`;
+ } else {
+ b.className = "badge on";
+ b.textContent = `ALINEA Active (${Math.round(ALINEA.qr_cmd)} veh/h)`;
+ }
+}
+
+function mkVehicle(origin = "M") {
+ const D = activeDist;
+ const agg = truncNormal(D.agg.mu, D.agg.sd, D.agg.min, D.agg.max);
+ const aggSpan = Math.max(1e-6, D.agg.max - D.agg.min);
+ const aggNorm = Math.min(1, Math.max(0, (agg - D.agg.min) / aggSpan));
+
+ const v0 = Math.max(0.5, truncNormal(D.v0.mu, D.v0.sd, D.v0.min, D.v0.max) / 3.6);
+ const T = Math.max(0.05, D.T.max - aggNorm * (D.T.max - D.T.min));
+ const s0 = Math.max(0.1, truncNormal(D.s0.mu, D.s0.sd, D.s0.min, D.s0.max));
+ const a = Math.max(0.05, D.a.min + aggNorm * (D.a.max - D.a.min));
+ const b = Math.max(0.05, truncNormal(D.b.mu, D.b.sd, D.b.min, D.b.max));
+
+ const id = nextVehId++;
+ return { id, origin, x: 0, xp: 0, v: 0, acc: 0, gap: null, v0, T, s0, a, b, agg, crashed: 0, ev: null };
+}
+
+// Standard IDM Acceleration (Kesting et al. 2010 Eq. 2.1 - 2.2)
+function idm(w, v, s, dv, v0e) {
+ if (s < 0.01) s = 0.01;
+ const delta = activeGlob.delta.val;
+ const s_star = w.s0 + Math.max(0, v * w.T + (v * dv) / (2 * Math.sqrt(w.a * w.b)));
+ return w.a * (1 - Math.pow(v / v0e, delta) - Math.pow(s_star / s, 2));
+}
+
+// Constant-Acceleration Heuristic (CAH) & Enhanced IDM (ACC Model, Kesting et al. 2010 Eq. 2.4 - 2.6)
+// Eliminates unrealistically strong braking after cut-in maneuvers while preserving crash-free safety.
+function accModel(w, v, s, vl, al, v0e) {
+ if (s < 0.01) s = 0.01;
+ const dv = v - vl;
+ const a_idm = idm(w, v, s, dv, v0e);
+ const c = activeGlob.cool ? activeGlob.cool.val : 0.99;
+ if (c <= 0) return a_idm;
+
+ // Effective leader acceleration bounded by follower's max acceleration: a_tilde = min(a_l, a)
+ const a_tilde = Math.min(al, w.a);
+ let a_cah;
+
+ // Condition: v_l * (v - v_l) <= -2 * s * a_tilde (both vehicles stop before collision under constant leader accel)
+ if (vl * dv <= -2 * s * a_tilde) {
+ const denom = vl * vl - 2 * s * a_tilde;
+ a_cah = denom > 1e-6 ? (v * v * a_tilde) / denom : a_tilde;
+ } else {
+ // Leader stops earlier or is faster: Heaviside step Theta(v - v_l)
+ const theta = dv >= 0 ? 1 : 0;
+ a_cah = a_tilde - (dv * dv * theta) / (2 * s);
+ }
+
+ // Combine IDM and CAH smoothly via hyperbolic tangent weighted by coolness factor c
+ if (a_idm >= a_cah) {
+ return a_idm;
+ }
+ return (1 - c) * a_idm + c * (a_cah + w.b * Math.tanh((a_idm - a_cah) / w.b));
+}
+
+function freeAccel(w, v0e) {
+ const delta = activeGlob.delta.val;
+ return w.a * (1 - Math.pow(w.v / v0e, delta));
+}
+
+// Safe gap evaluated using Enhanced IDM + CAH (accounts for leader's current acceleration al)
+function safeGap(w, vf, vl, al = 0) {
+ const v0 = w.v0;
+ let lo = 0.01, hi = 2000;
+ if (accModel(w, vf, lo, vl, al, v0) >= -P.bs) return lo;
+ for (let i = 0; i < 30; i++) {
+ const mid = (lo + hi) / 2;
+ if (accModel(w, vf, mid, vl, al, v0) < -P.bs) lo = mid;
+ else hi = mid;
+ }
+ return hi;
+}
+
+const qIn = () => P.qin;
+const qR = () => P.qr;
+
+function headway(rate) {
+ if (rate <= 0) return 1e9;
+ const m = 3600 / rate;
+ if (m <= 0.8) return m;
+ return 0.8 + (-Math.log(1 - rnd())) * (m - 0.8);
+}
+
+function arrive(A, rate) {
+ if (A.next - t > 5 * Math.max(3600 / Math.max(rate, 1), 2)) {
+ A.next = t + headway(rate);
+ }
+ while (A.next <= t) {
+ A.q += 1;
+ A.next += headway(rate);
+ }
+}
+
+function registerVehicleTrace(v) {
+ if (vehTraces.size > 40) {
+ const oldestKey = vehTraces.keys().next().value;
+ if (oldestKey !== trackedVehId) vehTraces.delete(oldestKey);
+ }
+ vehTraces.set(v.id, {
+ id: v.id,
+ origin: v.origin,
+ agg: v.agg,
+ v0: v.v0,
+ T: v.T,
+ a: v.a,
+ pts: []
+ });
+ if (autoTrackLatest || trackedVehId === null) {
+ trackedVehId = v.id;
+ }
+ refreshVehDropdown();
+}
+
+function refreshVehDropdown() {
+ const sel = $("vehSelect");
+ if (!sel) return;
+ const ids = Array.from(vehTraces.keys());
+ sel.innerHTML = ids.map(id => {
+ const tr = vehTraces.get(id);
+ return `<option value="${id}" ${id === trackedVehId ? "selected" : ""}>#${id} (${tr.origin === "R" ? "Ramp" : "Main"}, agg=${tr.agg.toFixed(2)})</option>`;
+ }).join("");
+}
+
+function reset() {
+ setSeed($("seedInp").value);
+ t = 0;
+ L0 = [];
+ R = [];
+ arr = { m: { next: 0, q: 0 }, r: { next: 0, q: 0 } };
+ pend = { m: null, r: null };
+ ev = [];
+ exits = [];
+ cnt = 0;
+ tok = 1;
+ G = true;
+ manual = null;
+ S = { merges: 0, forced: 0, crashes: 0, clips: 0, vkt: 0, vht: 0, mg: 1e9 };
+ nextFD = 30;
+ nextTS = 0;
+ tsWin = 0;
+ fdPoints = [];
+ nextVehId = 1;
+ trackedVehId = null;
+ autoTrackLatest = true;
+ vehTraces.clear();
+
+ ALINEA.nextUpdate = ALINEA.interval;
+ ALINEA.s1_occTime = 0;
+ ALINEA.s1_speedSum = 0;
+ ALINEA.s1_count = 0;
+ ALINEA.s2_occTime = 0;
+ ALINEA.s2_speedSum = 0;
+ ALINEA.s2_count = 0;
+ ALINEA.s2_truthSpeedSum = 0;
+ ALINEA.s2_truthSamples = 0;
+ ALINEA.s3_occTime = 0;
+ ALINEA.s3_speedSum = 0;
+ ALINEA.s3_count = 0;
+ ALINEA.fd_s2_count = 0;
+ ALINEA.fd_s2_speedSum = 0;
+ ALINEA.fd_s3_count = 0;
+ ALINEA.fd_s3_speedSum = 0;
+ ALINEA.lastOcc1 = 0;
+ ALINEA.lastOcc2 = 0;
+ ALINEA.lastOcc3 = 0;
+ ALINEA.lastFlow1 = 0;
+ ALINEA.lastSpeed1 = 0;
+ ALINEA.lastFlow2 = 0;
+ ALINEA.lastSpeed2 = 0;
+ ALINEA.lastFlow3 = 0;
+ ALINEA.lastSpeed3 = 0;
+ ALINEA.o_crit1 = P.ocrit1 / 100;
+ ALINEA.o_crit2 = P.ocrit2 / 100;
+ ALINEA.qr_cmd = P.rate;
+ ALINEA.overridden = false;
+ ALINEA.history = [];
+ ALINEA.auditHistory = [];
+
+ if (P.k0 > 0) {
+ const sp = 1000 / P.k0;
+ for (let x = C.xend - sp / 2; x > 0; x -= sp) {
+ const v = mkVehicle("M");
+ v.x = v.xp = x;
+ v.v = Math.min(95 / 3.6, 0.9 * v.v0);
+ L0.push(v);
+ }
+ if (L0.length > 0) {
+ registerVehicleTrace(L0[L0.length - 1]);
+ }
+ }
+
+ $("bCrash").textContent = "Crash!";
+ $("bCrash").classList.remove("on");
+ updateMeterBadge();
+ clearCharts();
+ draw();
+ stats();
+}
+
+function insertMain() {
+ const A = arr.m;
+ const len = activeGlob.len.val;
+ while (A.q > 0) {
+ const v = pend.m || (pend.m = mkVehicle("M"));
+ const last = L0[L0.length - 1];
+ let vi = v.v0;
+ if (last) {
+ const s = last.x - len - C.x0;
+ vi = Math.min(last.v, 0.98 * v.v0);
+ if (s < v.s0 + 1 || accModel(v, vi, s, last.v, last.acc, v.v0) < -0.8) break;
+ }
+ v.x = v.xp = C.x0;
+ v.v = vi;
+ L0.push(v);
+ registerVehicleTrace(v);
+ pend.m = null;
+ A.q -= 1;
+ }
+}
+
+function insertRamp() {
+ const A = arr.r;
+ const len = activeGlob.len.val;
+ const rcap = activeGlob.rcap.val / 3.6;
+ while (A.q > 0) {
+ const v = pend.r || (pend.r = mkVehicle("R"));
+ const last = R[R.length - 1];
+ const v0_eff = Math.min(v.v0, rcap);
+ let vi = v0_eff;
+ if (last) {
+ const s = last.x - len - C.xr0;
+ vi = Math.min(last.v, 0.98 * v0_eff);
+ if (s < v.s0 + 1 || accModel(v, vi, s, last.v, last.acc, v0_eff) < -0.8) break;
+ }
+ v.x = v.xp = C.xr0;
+ v.v = vi;
+ R.push(v);
+ registerVehicleTrace(v);
+ pend.r = null;
+ A.q -= 1;
+ }
+}
+
+function crashVeh(list, evt) {
+ for (const v of list) {
+ if (!v.crashed) {
+ v.crashed = 1;
+ v.v = 0;
+ v.acc = 0;
+ v.ev = evt;
+ evt.vs.push(v);
+ }
+ }
+}
+
+function clearEvents() {
+ for (const e of ev) {
+ if (t >= e.end) {
+ for (const v of e.vs) {
+ const i = L0.indexOf(v);
+ if (i >= 0) L0.splice(i, 1);
+ const j = R.indexOf(v);
+ if (j >= 0) R.splice(j, 1);
+ }
+ e.done = 1;
+ }
+ }
+ ev = ev.filter(e => !e.done);
+}
+
+function toggleCrash() {
+ const b = $("bCrash");
+ if (manual) {
+ manual.end = 0;
+ clearEvents();
+ manual = null;
+ b.textContent = "Crash!";
+ b.classList.remove("on");
+ $("msg").textContent = "Crash cleared – traffic resumes.";
+ return;
+ }
+ let best = -1;
+ for (let i = 0; i < L0.length; i++) {
+ if (!L0[i].crashed && (best < 0 || Math.abs(L0[i].x - C.xcrash) < Math.abs(L0[best].x - C.xcrash))) {
+ best = i;
+ }
+ }
+ if (best < 0) return;
+ const len = activeGlob.len.val;
+ const e = { vs: [], end: Infinity };
+ const grp = [L0[best]];
+ if (L0[best + 1] && (L0[best].x - len - L0[best + 1].x) < 60) {
+ L0[best + 1].x = L0[best].x - len - 0.05;
+ grp.push(L0[best + 1]);
+ }
+ crashVeh(grp, e);
+ ev.push(e);
+ manual = e;
+ S.crashes++;
+ b.textContent = "Clear crash";
+ b.classList.add("on");
+ $("msg").textContent = "Collision at " + Math.round(L0[best].x) + " m – lane blocked until cleared.";
+}
+
+function accumulateSensors(dt) {
+ const len = activeGlob.len.val;
+ for (const v of R) {
+ const rear = v.x - len;
+ const front = v.x;
+ const overlap = Math.max(0, Math.min(front, C.xr0 + SENS_LEN) - Math.max(rear, C.xr0));
+ if (overlap > 0) {
+ ALINEA.s1_occTime += dt * (overlap / SENS_LEN);
+ }
+ if (v.xp < C.xr0 && v.x >= C.xr0) {
+ ALINEA.s1_count++;
+ ALINEA.s1_speedSum += v.v;
+ }
+ }
+
+ for (const v of L0) {
+ const rear = v.x - len;
+ const front = v.x;
+
+ const overlap2 = Math.max(0, Math.min(front, C.xsens2 + SENS_LEN) - Math.max(rear, C.xsens2));
+ if (overlap2 > 0) {
+ ALINEA.s2_occTime += dt * (overlap2 / SENS_LEN);
+ }
+ if (v.xp < C.xsens2 && v.x >= C.xsens2) {
+ ALINEA.s2_count++;
+ ALINEA.s2_speedSum += v.v;
+ ALINEA.fd_s2_count++;
+ ALINEA.fd_s2_speedSum += v.v;
+ }
+ if (v.x >= C.xsens2 - 250 && v.x <= C.xsens2 + 250) {
+ ALINEA.s2_truthSpeedSum += v.v;
+ ALINEA.s2_truthSamples++;
+ }
+
+ const overlap3 = Math.max(0, Math.min(front, C.xsens3 + SENS_LEN) - Math.max(rear, C.xsens3));
+ if (overlap3 > 0) {
+ ALINEA.s3_occTime += dt * (overlap3 / SENS_LEN);
+ }
+ if (v.xp < C.xsens3 && v.x >= C.xsens3) {
+ ALINEA.s3_count++;
+ ALINEA.s3_speedSum += v.v;
+ ALINEA.fd_s3_count++;
+ ALINEA.fd_s3_speedSum += v.v;
+ }
+ }
+}
+
+function updateSensorsAndMeter() {
+ if (t < ALINEA.nextUpdate) return;
+ const iv = ALINEA.interval;
+ const occ1 = Math.min(1, ALINEA.s1_occTime / iv);
+ const occ2 = Math.min(1, ALINEA.s2_occTime / iv);
+ const occ3 = Math.min(1, ALINEA.s3_occTime / iv);
+ const flow1 = ALINEA.s1_count * (3600 / iv);
+ const spd1 = ALINEA.s1_count > 0 ? (ALINEA.s1_speedSum / ALINEA.s1_count) : 0;
+ const flow2 = ALINEA.s2_count * (3600 / iv);
+ const spd2 = ALINEA.s2_count > 0 ? (ALINEA.s2_speedSum / ALINEA.s2_count) : 0;
+ const flow3 = ALINEA.s3_count * (3600 / iv);
+ const spd3 = ALINEA.s3_count > 0 ? (ALINEA.s3_speedSum / ALINEA.s3_count) : 0;
+ const truthSpd2 = ALINEA.s2_truthSamples > 0 ? (ALINEA.s2_truthSpeedSum / ALINEA.s2_truthSamples) : spd2;
+
+ ALINEA.lastOcc1 = occ1;
+ ALINEA.lastOcc2 = occ2;
+ ALINEA.lastOcc3 = occ3;
+ ALINEA.lastFlow1 = flow1;
+ ALINEA.lastSpeed1 = spd1;
+ ALINEA.lastFlow2 = flow2;
+ ALINEA.lastSpeed2 = spd2;
+ ALINEA.lastFlow3 = flow3;
+ ALINEA.lastSpeed3 = spd3;
+
+ ALINEA.o_crit1 = P.ocrit1 / 100;
+ ALINEA.o_crit2 = P.ocrit2 / 100;
+ const rampQueueVehicles = R.filter(v => v.x < C.xms).length;
+ const n_max = Math.max(1, Math.round(P.nmax));
+ const backupAtEntry = (rampQueueVehicles >= n_max - 1) || (occ1 >= ALINEA.o_crit1);
+
+ if (!P.meter) {
+ ALINEA.qr_cmd = P.rate;
+ ALINEA.overridden = false;
+ } else if (t < ALINEA.calTime) {
+ ALINEA.qr_cmd = P.rate;
+ ALINEA.overridden = false;
+ } else {
+ if (backupAtEntry) {
+ ALINEA.overridden = true;
+ ALINEA.qr_cmd = 1800;
+ } else {
+ ALINEA.overridden = false;
+ const basePrev = Math.min(ALINEA.qr_cmd, P.rate);
+ const nextRate = basePrev + ALINEA.Kr * ((ALINEA.o_crit2 - occ2) * 100);
+ ALINEA.qr_cmd = Math.max(180, Math.min(P.rate, nextRate));
+ }
+ }
+
+ updateMeterBadge();
+
+ const controlledOcc = P.meter ? Math.min(ALINEA.o_crit2, occ2) : occ2;
+ ALINEA.history.push({
+ t: t,
+ o_max1: ALINEA.o_crit1 * 100,
+ o_occ1: occ1 * 100,
+ o_max2: ALINEA.o_crit2 * 100,
+ o_dem: occ2 * 100,
+ o_ctrl: controlledOcc * 100,
+ n_max: n_max,
+ n_wait: rampQueueVehicles + arr.r.q
+ });
+
+ ALINEA.auditHistory.push({
+ t: t,
+ sensFlow: flow2,
+ truthDemand: qIn() + qR(),
+ sensSpdKmh: spd2 * 3.6,
+ truthSpdKmh: truthSpd2 * 3.6
+ });
+
+ ALINEA.s1_occTime = 0;
+ ALINEA.s1_speedSum = 0;
+ ALINEA.s1_count = 0;
+ ALINEA.s2_occTime = 0;
+ ALINEA.s2_speedSum = 0;
+ ALINEA.s2_count = 0;
+ ALINEA.s2_truthSpeedSum = 0;
+ ALINEA.s2_truthSamples = 0;
+ ALINEA.s3_occTime = 0;
+ ALINEA.s3_speedSum = 0;
+ ALINEA.s3_count = 0;
+ ALINEA.nextUpdate += iv;
+ drawMeterCharts();
+ drawAuditChart();
+}
+
+// Single 1 s Simulation Step
+function step(dt) {
+ t += dt;
+
+ arrive(arr.m, qIn());
+ arrive(arr.r, qR());
+ insertMain();
+ insertRamp();
+ clearEvents();
+
+ const effectiveMeterRate = (P.meter && !ALINEA.overridden) ? ALINEA.qr_cmd : 1800;
+ if (P.meter && !ALINEA.overridden) {
+ tok = Math.min(1, tok + (effectiveMeterRate / 3600) * dt);
+ G = tok >= 1;
+ } else {
+ tok = 1;
+ G = true;
+ }
+ if (t % 5 === 0) updateMeterBadge();
+
+ L0.sort((a, b) => b.x - a.x);
+ R.sort((a, b) => b.x - a.x);
+
+ const len = activeGlob.len.val;
+ const rcap = activeGlob.rcap.val / 3.6;
+
+ // Mainline longitudinal acceleration using Enhanced IDM + Constant-Acceleration Heuristic (CAH)
+ // Smoothly handles cut-in maneuvers with small initial gaps without artificial harsh braking
+ for (let i = 0; i < L0.length; i++) {
+ const v = L0[i];
+ if (v.crashed) { v.acc = 0; v.gap = 0.05; continue; }
+ const p = L0[i - 1];
+ v.gap = p ? Math.max(0.01, p.x - len - v.x) : null;
+ v.acc = p ? accModel(v, v.v, v.gap, p.v, p.acc, v.v0) : freeAccel(v, v.v0);
+ }
+
+ // Ramp longitudinal acceleration using Enhanced IDM + CAH
+ for (let i = 0; i < R.length; i++) {
+ const v = R[i];
+ if (v.crashed) { v.acc = 0; v.gap = 0.05; continue; }
+ const v0e = v.x >= C.xms ? v.v0 : Math.min(v.v0, rcap);
+ let a = freeAccel(v, v0e);
+ v.gap = i > 0 ? Math.max(0.01, R[i - 1].x - len - v.x) : (v.x < C.xme ? Math.max(0.5, C.xme - v.x) : null);
+
+ if (i > 0) {
+ const p = R[i - 1];
+ a = Math.min(a, accModel(v, v.v, p.x - len - v.x, p.v, p.acc, v0e));
+ }
+ if (!G && v.x < C.xms) {
+ const as = accModel(v, v.v, C.xms - v.x, 0, 0, v0e);
+ if (as >= -1.5 * P.bs || v.v < 1) {
+ a = Math.min(a, as);
+ }
+ }
+ if (v.x >= C.xms) {
+ let j = 0;
+ while (j < L0.length && L0[j].x > v.x) j++;
+ const gLead = L0[j - 1];
+ const gFoll = L0[j];
+ const sl = gLead ? gLead.x - len - v.x : 1e9;
+ const sf = gFoll ? v.x - len - gFoll.x : 1e9;
+
+ const canMergeNow = (!gFoll || sf > safeGap(gFoll, gFoll.v, v.v, v.acc)) && (!gLead || sl > safeGap(v, v.v, gLead.v, gLead.acc));
+
+ if (canMergeNow) {
+ if (gLead && sl > 0) {
+ a = Math.min(a, Math.max(accModel(v, v.v, sl, gLead.v, gLead.acc, v0e), -P.bs));
+ }
+ } else {
+ const distToEnd = Math.max(0.5, C.xme - v.x);
+ if (distToEnd < 90) {
+ const crawlSpeed = distToEnd < 12 ? 1.2 : 2.8;
+ const vTarget = Math.min(v0e, crawlSpeed + (distToEnd / 90) * 14);
+ const aHold = (vTarget - v.v) * 0.9;
+ a = Math.min(a, Math.max(aHold, -v.b * 1.4));
+ } else if (gLead && sl > 0) {
+ a = Math.min(a, Math.max(accModel(v, v.v, sl, gLead.v, gLead.acc, v0e), -2.0));
+ }
+ }
+ }
+ v.acc = a;
+ }
+
+ // Integrate positions & velocities
+ let nv = 0;
+ for (const list of [L0, R]) {
+ for (let idx = 0; idx < list.length; idx++) {
+ const v = list[idx];
+ nv++;
+ S.vkt += (v.v * dt) / 1000;
+ if (v.crashed) continue;
+ let a = v.acc;
+ if (a < -9) {
+ a = -9;
+ S.clips++;
+ }
+ let vn = v.v + a * dt;
+ let dx;
+ if (vn < 0) {
+ dx = a < 0 ? (v.v * v.v) / (2 * (-a)) : 0;
+ vn = 0;
+ } else {
+ dx = 0.5 * (v.v + vn) * dt;
+ }
+ v.xp = v.x;
+ v.x += dx;
+ v.v = vn;
+
+ if (list === R && v.x > C.xme - 0.5) {
+ v.x = C.xme - 0.5;
+ v.v = Math.min(v.v, 2.5);
+ }
+
+ if (idx > 0) {
+ const leader = list[idx - 1];
+ const minAllowedGap = leader.crashed ? 0.5 : Math.max(0.5, v.s0 * 0.5);
+ const maxAllowedX = leader.x - len - minAllowedGap;
+ if (v.x > maxAllowedX) {
+ v.x = Math.max(v.xp, maxAllowedX);
+ v.v = Math.min(v.v, leader.v);
+ }
+ v.gap = Math.max(0.01, leader.x - len - v.x);
+ }
+
+ if (list === L0 && v.xp < C.xs && v.x >= C.xs) cnt++;
+ if (list === R && P.meter && !ALINEA.overridden && v.xp < C.xms && v.x >= C.xms) {
+ tok -= 1;
+ }
+
+ const tr = vehTraces.get(v.id);
+ if (tr) {
+ tr.pts.push({
+ t: t,
+ x: v.x,
+ gap: v.gap !== null ? Math.min(150, v.gap) : 150,
+ speedKmh: v.v * 3.6,
+ acc: a
+ });
+ }
+ }
+ }
+ S.vht += (nv * dt) / 3600;
+
+ accumulateSensors(dt);
+ updateSensorsAndMeter();
+
+ for (let i = L0.length - 1; i >= 0; i--) {
+ if (L0[i].x >= C.xend) {
+ L0.splice(i, 1);
+ exits.push(t);
+ }
+ }
+ while (exits.length && exits[0] < t - 60) exits.shift();
+
+ // Merge execution with CAH-aware safe gap checks
+ for (let i = 0; i < R.length; i++) {
+ const v = R[i];
+ if (v.crashed || v.x < C.xms) continue;
+ let j = 0;
+ while (j < L0.length && L0[j].x > v.x) j++;
+ const A = L0[j - 1];
+ const F = L0[j];
+ const sl = A ? A.x - len - v.x : 1e9;
+ const sf = F ? v.x - len - F.x : 1e9;
+
+ const mergeSpeed = A ? Math.min(v.v0, Math.max(v.v, A.v * 0.92)) : (F ? Math.min(v.v0, Math.max(v.v, F.v * 0.95)) : v.v);
+ const minClearance = Math.max(v.s0, 1.5);
+ const followerSafe = !F || (sf > Math.max(minClearance, safeGap(F, F.v, mergeSpeed, v.acc)));
+ const leaderSafe = !A || (sl > Math.max(minClearance, safeGap(v, mergeSpeed, A.v, A.acc)));
+ let ok = followerSafe && leaderSafe;
+ let forcedMerge = false;
+
+ if (!ok && P.forced && v.x >= C.xme - 10 && sf > 2.0 && sl > 2.0) {
+ ok = true;
+ forcedMerge = true;
+ }
+ if (ok) {
+ v.v = mergeSpeed;
+ R.splice(i, 1);
+ L0.splice(j, 0, v);
+ i--;
+ S.merges++;
+ if (forcedMerge) S.forced++;
+ }
+ }
+
+ for (const list of [L0, R]) {
+ for (let i = 1; i < list.length; i++) {
+ const p = list[i - 1], v = list[i];
+ const g = p.x - len - v.x;
+ if (!v.crashed && g > 0) {
+ S.mg = Math.min(S.mg, g);
+ }
+ }
+ }
+
+ charts();
+}
+
+// ---------- Analytical IDM Equilibrium Flow-Density Curve ----------
+function computeIDMEquilibriumCurve() {
+ const D = activeDist;
+ const v0 = D.v0.mu / 3.6;
+ const T = D.T.mu;
+ const s0 = D.s0.mu;
+ const delta = activeGlob.delta.val;
+ const len = activeGlob.len.val;
+ const pts = [];
+ const steps = 120;
+ for (let i = 0; i <= steps; i++) {
+ const v = (i / steps) * (v0 * 0.999);
+ const ratio = Math.pow(v / v0, delta);
+ const denom = Math.sqrt(Math.max(1e-6, 1 - ratio));
+ const s_eq = (s0 + v * T) / denom;
+ const k = 1000 / (s_eq + len);
+ const q = k * (v * 3.6);
+ if (k <= 140) {
+ pts.push({ k, q });
+ }
+ }
+ return pts;
+}
+
+// ---------- Greenshields Empirical Fit & Dynamic Capacity Estimation ----------
+function fitGreenshields(points) {
+ const valid = points.filter(p => p.k > 0.5 && p.q >= 0).map(p => ({ k: p.k, q: p.q, v: p.q / p.k }));
+ if (valid.length < 2) return null;
+
+ let sumK = 0, sumV = 0, sumKK = 0, sumKV = 0;
+ const n = valid.length;
+ for (const p of valid) {
+ sumK += p.k;
+ sumV += p.v;
+ sumKK += p.k * p.k;
+ sumKV += p.k * p.v;
+ }
+ const denom = n * sumKK - sumK * sumK;
+ if (Math.abs(denom) < 1e-6) return null;
+
+ let b = (n * sumKV - sumK * sumV) / denom;
+ let a = (sumV - b * sumK) / n;
+
+ if (a <= 10) return null;
+ if (b >= -0.05) {
+ const kjFallback = 1000 / (activeGlob.len.val + activeDist.s0.mu);
+ a = sumV / n;
+ b = -a / kjFallback;
+ }
+
+ const vf = a;
+ const kj = -vf / b;
+ if (!Number.isFinite(kj) || kj <= 10 || kj > 400) return null;
+
+ const kCrit = kj / 2;
+ const qCap = (vf * kj) / 4;
+ return { vf, kj, kCrit, qCap, n };
+}
+
+// ---------- Charts ----------
+const ts = $("ts"), fd = $("fd"), rm1 = $("rm1"), rm2 = $("rm2"), aud = $("aud"), vehPlot = $("vehPlot");
+const tg = ts.getContext("2d"), fg = fd.getContext("2d"), g1 = rm1.getContext("2d"), g2 = rm2.getContext("2d"), gaud = aud.getContext("2d"), gveh = vehPlot.getContext("2d");
+let cs = {};
+
+function sizeChart(c) {
+ const r = devicePixelRatio || 1;
+ const cw = c.clientWidth || 560;
+ const ch = c.clientHeight || 245;
+ c.width = cw * r;
+ c.height = ch * r;
+}
+
+function drawAxesFrame(ctx, w, h, r, opts) {
+ const {
+ padL = 48 * r,
+ padR = 16 * r,
+ padT = 14 * r,
+ padB = 34 * r,
+ xMin = 0,
+ xMax = 100,
+ yMin = 0,
+ yMax = 100,
+ xTicks = 5,
+ yTicks = 5,
+ xLabel = "",
+ yLabel = "",
+ yRightMax = null,
+ yRightLabel = "",
+ xFormatter = v => Math.round(v),
+ yFormatter = v => Math.round(v),
+ yRightFormatter = v => Math.round(v)
+ } = opts;
+
+ const plotW = w - padL - padR;
+ const plotH = h - padT - padB;
+ const mut = cs.getPropertyValue("--mut").trim() || "#5b6577";
+ const line = cs.getPropertyValue("--line").trim() || "#d7dbe3";
+
+ ctx.clearRect(0, 0, w, h);
+
+ ctx.strokeStyle = line;
+ ctx.lineWidth = 1;
+ for (let i = 0; i <= yTicks; i++) {
+ const py = padT + (i / yTicks) * plotH;
+ ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + plotW, py); ctx.stroke();
+ }
+ for (let i = 0; i <= xTicks; i++) {
+ const px = padL + (i / xTicks) * plotW;
+ ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + plotH); ctx.stroke();
+ }
+
+ ctx.strokeStyle = mut;
+ ctx.lineWidth = 1.1;
+ ctx.strokeRect(padL, padT, plotW, plotH);
+
+ ctx.fillStyle = mut;
+ ctx.font = (10 * r) + "px system-ui";
+
+ ctx.textAlign = "right";
+ ctx.textBaseline = "middle";
+ for (let i = 0; i <= yTicks; i++) {
+ const frac = 1 - i / yTicks;
+ const val = yMin + frac * (yMax - yMin);
+ const py = padT + (i / yTicks) * plotH;
+ ctx.fillText(String(yFormatter(val)), padL - 6 * r, py);
+ }
+
+ if (yRightMax !== null) {
+ ctx.textAlign = "left";
+ for (let i = 0; i <= yTicks; i++) {
+ const frac = 1 - i / yTicks;
+ const val = frac * yRightMax;
+ const py = padT + (i / yTicks) * plotH;
+ ctx.fillText(String(yRightFormatter(val)), padL + plotW + 6 * r, py);
+ }
+ }
+
+ ctx.textAlign = "center";
+ ctx.textBaseline = "top";
+ for (let i = 0; i <= xTicks; i++) {
+ const frac = i / xTicks;
+ const val = xMin + frac * (xMax - xMin);
+ const px = padL + frac * plotW;
+ ctx.fillText(String(xFormatter(val)), px, padT + plotH + 5 * r);
+ }
+
+ if (xLabel) {
+ ctx.font = "600 " + (10.5 * r) + "px system-ui";
+ ctx.textAlign = "center";
+ ctx.textBaseline = "bottom";
+ ctx.fillText(xLabel, padL + plotW / 2, h - 3 * r);
+ }
+
+ if (yLabel) {
+ ctx.save();
+ ctx.font = "600 " + (10.5 * r) + "px system-ui";
+ ctx.translate(12 * r, padT + plotH / 2);
+ ctx.rotate(-Math.PI / 2);
+ ctx.textAlign = "center";
+ ctx.textBaseline = "top";
+ ctx.fillText(yLabel, 0, 0);
+ ctx.restore();
+ }
+
+ if (yRightLabel) {
+ ctx.save();
+ ctx.font = "600 " + (10.5 * r) + "px system-ui";
+ ctx.translate(w - 12 * r, padT + plotH / 2);
+ ctx.rotate(Math.PI / 2);
+ ctx.textAlign = "center";
+ ctx.textBaseline = "top";
+ ctx.fillText(yRightLabel, 0, 0);
+ ctx.restore();
+ }
+
+ return { padL, padR, padT, padB, plotW, plotH };
+}
+
+function drawUnifiedFD() {
+ const r = devicePixelRatio || 1;
+ const fit = fitGreenshields(fdPoints || []);
+ const maxK = Math.max(140, fit ? Math.ceil(fit.kj / 20) * 20 : 140);
+ const maxQ = Math.max(2600, fit ? Math.ceil(fit.qCap / 400) * 400 : 2600);
+
+ const padL = 52 * r, padR = 14 * r, padT = 12 * r, padB = 34 * r;
+ const { plotW, plotH } = drawAxesFrame(fg, fd.width, fd.height, r, {
+ padL, padR, padT, padB,
+ xMin: 0, xMax: maxK, xTicks: 7,
+ yMin: 0, yMax: maxQ, yTicks: 5,
+ xLabel: "Density k [veh/km/lane]",
+ yLabel: "Flow q [veh/h/lane]"
+ });
+
+ const eqPts = computeIDMEquilibriumCurve();
+ if (eqPts.length > 1) {
+ fg.save();
+ fg.strokeStyle = "#ef4444";
+ fg.lineWidth = 2 * r;
+ fg.setLineDash([5 * r, 3 * r]);
+ fg.beginPath();
+ eqPts.forEach((pt, idx) => {
+ const px = padL + (pt.k / maxK) * plotW;
+ const py = padT + plotH - (pt.q / maxQ) * plotH;
+ if (idx === 0) fg.moveTo(px, py);
+ else fg.lineTo(px, py);
+ });
+ fg.stroke();
+ fg.restore();
+ }
+
+ if (fit) {
+ fg.save();
+ fg.strokeStyle = "#10b981";
+ fg.lineWidth = 2.2 * r;
+ fg.beginPath();
+ const steps = 100;
+ for (let i = 0; i <= steps; i++) {
+ const k = (i / steps) * fit.kj;
+ const q = fit.vf * k * (1 - k / fit.kj);
+ const px = padL + (k / maxK) * plotW;
+ const py = padT + plotH - (q / maxQ) * plotH;
+ if (i === 0) fg.moveTo(px, py);
+ else fg.lineTo(px, py);
+ }
+ fg.stroke();
+
+ const capX = padL + (fit.kCrit / maxK) * plotW;
+ const capY = padT + plotH - (fit.qCap / maxQ) * plotH;
+ fg.fillStyle = "#e5322d";
+ fg.beginPath();
+ fg.arc(capX, capY, 4.5 * r, 0, Math.PI * 2);
+ fg.fill();
+ fg.restore();
+ }
+
+ if (Array.isArray(fdPoints)) {
+ for (const pt of fdPoints) {
+ fg.fillStyle = pt.source === "D3" ? "#f59e0b" : (cs.getPropertyValue("--acc").trim() || "#2f6fed");
+ const px = padL + (Math.min(maxK, pt.k) / maxK) * plotW;
+ const py = padT + plotH - (Math.min(maxQ, pt.q) / maxQ) * plotH;
+ fg.beginPath();
+ fg.arc(px, py, 3 * r, 0, Math.PI * 2);
+ fg.fill();
+ }
+ }
+
+ const noteEl = $("greenCapNote");
+ if (noteEl) {
+ if (!fit) {
+ noteEl.textContent = "Projected Capacity (Greenshields): Collecting detector samples from Detector 2 & Detector 3 (need ≥ 2 distinct points with k > 0)...";
+ } else {
+ noteEl.innerHTML = `<b>Projected Capacity (Greenshields): ${Math.round(fit.qCap)} veh/h/lane</b> &nbsp;|&nbsp; Free-flow speed v<sub>f</sub> = ${fit.vf.toFixed(1)} km/h, Jam density k<sub>j</sub> = ${fit.kj.toFixed(1)} veh/km/lane, Critical density k<sub>crit</sub> = ${fit.kCrit.toFixed(1)} veh/km/lane (n = ${fit.n} detector points)`;
+ }
+ }
+}
+
+function drawTSBackground(win = 0) {
+ const r = devicePixelRatio || 1;
+ const padL = 52 * r, padR = 14 * r, padT = 12 * r, padB = 34 * r;
+ drawAxesFrame(tg, ts.width, ts.height, r, {
+ padL, padR, padT, padB,
+ xMin: 0, xMax: 900, xTicks: 6,
+ yMin: 0, yMax: C.xend, yTicks: 5,
+ xLabel: "Time in 15-min window [s]",
+ yLabel: "Position x [m]"
+ });
+ const titleEl = $("tsTitle");
+ if (titleEl) {
+ titleEl.textContent = `Time–Space & Shockwave Fronts (15-min Window ${win + 1})`;
+ }
+}
+
+function clearCharts() {
+ for (const c of [ts, fd, rm1, rm2, aud, vehPlot]) sizeChart(c);
+ cs = getComputedStyle(document.documentElement);
+
+ drawTSBackground(0);
+ drawUnifiedFD();
+ drawMeterCharts();
+ drawAuditChart();
+ drawVehicleProbeChart();
+}
+
+function charts() {
+ const r = devicePixelRatio || 1;
+ const meanV0 = activeDist.v0.mu;
+ const padL = 52 * r, padR = 14 * r, padT = 12 * r, padB = 34 * r;
+ const plotW = ts.width - padL - padR;
+ const plotH = ts.height - padT - padB;
+
+ if (t >= nextTS) {
+ nextTS = t + 2;
+ const win = Math.floor(t / 900);
+ if (win !== tsWin) {
+ tsWin = win;
+ drawTSBackground(win);
+ }
+ const px = padL + ((t % 900) / 900) * plotW;
+
+ let minShockX = Infinity, maxShockX = -Infinity;
+ for (const v of L0) {
+ const vKmh = v.v * 3.6;
+ tg.fillStyle = v.crashed ? "#e5322d" : `hsl(${Math.round(120 * Math.min(1, vKmh / meanV0))},70%,45%)`;
+ const py = padT + plotH - (v.x / C.xend) * plotH;
+ tg.fillRect(px, py, 2 * r, 2 * r);
+ if (vKmh < 35) {
+ if (v.x < minShockX) minShockX = v.x;
+ if (v.x > maxShockX) maxShockX = v.x;
+ }
+ }
+ if (minShockX < Infinity) {
+ tg.fillStyle = "#d946ef";
+ tg.fillRect(px, padT + plotH - (minShockX / C.xend) * plotH - 1 * r, 2.5 * r, 2.5 * r);
+ tg.fillRect(px, padT + plotH - (maxShockX / C.xend) * plotH - 1 * r, 2.5 * r, 2.5 * r);
+ }
+ }
+
+ if (t >= nextFD) {
+ nextFD += 30;
+ cnt = 0;
+
+ if (ALINEA.fd_s2_count > 0) {
+ const q2 = (ALINEA.fd_s2_count / 30) * 3600;
+ const v2_kmh = (ALINEA.fd_s2_speedSum / ALINEA.fd_s2_count) * 3.6;
+ const k2 = v2_kmh > 0.5 ? (q2 / v2_kmh) : 0;
+ if (k2 > 0) fdPoints.push({ k: k2, q: q2, source: "D2" });
+ }
+
+ if (ALINEA.fd_s3_count > 0) {
+ const q3 = (ALINEA.fd_s3_count / 30) * 3600;
+ const v3_kmh = (ALINEA.fd_s3_speedSum / ALINEA.fd_s3_count) * 3.6;
+ const k3 = v3_kmh > 0.5 ? (q3 / v3_kmh) : 0;
+ if (k3 > 0) fdPoints.push({ k: k3, q: q3, source: "D3" });
+ }
+
+ ALINEA.fd_s2_count = 0;
+ ALINEA.fd_s2_speedSum = 0;
+ ALINEA.fd_s3_count = 0;
+ ALINEA.fd_s3_speedSum = 0;
+
+ drawUnifiedFD();
+ }
+}
+
+function drawMeterCharts() {
+ const r = devicePixelRatio || 1;
+ const hist = ALINEA.history;
+ const maxT = Math.max(900, hist.length ? hist[hist.length - 1].t : 900);
+
+ const yMax1 = Math.max(50, Math.ceil(Math.max(P.ocrit1, P.ocrit2) / 10) * 10);
+ const padL1 = 48 * r, padR1 = 14 * r, padT1 = 12 * r, padB1 = 34 * r;
+ const { plotW: w1, plotH: h1 } = drawAxesFrame(g1, rm1.width, rm1.height, r, {
+ padL: padL1, padR: padR1, padT: padT1, padB: padB1,
+ xMin: 0, xMax: maxT, xTicks: 6,
+ yMin: 0, yMax: yMax1, yTicks: 5,
+ xLabel: "Simulation Time t [s] (15-min calibration ends at 900 s)",
+ yLabel: "Occupancy [%]",
+ yFormatter: v => `${Math.round(v)}%`
+ });
+
+ const calX = padL1 + (900 / maxT) * w1;
+ g1.strokeStyle = "#9aa4b6";
+ g1.setLineDash([4 * r, 4 * r]);
+ g1.beginPath(); g1.moveTo(calX, padT1); g1.lineTo(calX, padT1 + h1); g1.stroke();
+ g1.setLineDash([]);
+
+ const drawHorizLine = (val, maxVal, padL, padT, plotW, plotH, color, dash) => {
+ const py = padT + plotH - (Math.min(maxVal, Math.max(0, val)) / maxVal) * plotH;
+ g1.save();
+ g1.strokeStyle = color;
+ g1.lineWidth = 2 * r;
+ g1.setLineDash(dash);
+ g1.beginPath();
+ g1.moveTo(padL, py);
+ g1.lineTo(padL + plotW, py);
+ g1.stroke();
+ g1.restore();
+ };
+ drawHorizLine(P.ocrit2, yMax1, padL1, padT1, w1, h1, "#e5322d", [5 * r, 3 * r]);
+ drawHorizLine(P.ocrit1, yMax1, padL1, padT1, w1, h1, "#10b981", [4 * r, 3 * r]);
+
+ if (hist.length > 0) {
+ const plotLine = (key, color, dash = []) => {
+ g1.strokeStyle = color;
+ g1.lineWidth = 2 * r;
+ g1.setLineDash(dash);
+ g1.beginPath();
+ hist.forEach((pt, idx) => {
+ const px = padL1 + (pt.t / maxT) * w1;
+ const py = padT1 + h1 - (Math.min(yMax1, pt[key]) / yMax1) * h1;
+ if (idx === 0) g1.moveTo(px, py); else g1.lineTo(px, py);
+ });
+ g1.stroke();
+ g1.setLineDash([]);
+ };
+ plotLine("o_dem", "#f59e0b");
+ plotLine("o_ctrl", "#2f6fed");
+ plotLine("o_occ1", "#8b5cf6");
+ }
+
+ const peakN = hist.reduce((m, pt) => Math.max(m, pt.n_max, pt.n_wait), Math.max(60, P.nmax));
+ const yMax2 = Math.max(80, Math.ceil(peakN / 10) * 10);
+ const padL2 = 48 * r, padR2 = 14 * r, padT2 = 12 * r, padB2 = 34 * r;
+ const { plotW: w2, plotH: h2 } = drawAxesFrame(g2, rm2.width, rm2.height, r, {
+ padL: padL2, padR: padR2, padT: padT2, padB: padB2,
+ xMin: 0, xMax: maxT, xTicks: 6,
+ yMin: 0, yMax: yMax2, yTicks: 5,
+ xLabel: "Simulation Time t [s]",
+ yLabel: "Queue Length [vehicles]"
+ });
+
+ {
+ const pyNmax = padT2 + h2 - (Math.min(yMax2, Math.max(0, P.nmax)) / yMax2) * h2;
+ g2.save();
+ g2.strokeStyle = "#10b981";
+ g2.lineWidth = 2 * r;
+ g2.setLineDash([5 * r, 3 * r]);
+ g2.beginPath();
+ g2.moveTo(padL2, pyNmax);
+ g2.lineTo(padL2 + w2, pyNmax);
+ g2.stroke();
+ g2.restore();
+ }
+
+ if (hist.length > 0) {
+ const plotLine2 = (key, color, dash = []) => {
+ g2.strokeStyle = color;
+ g2.lineWidth = 2 * r;
+ g2.setLineDash(dash);
+ g2.beginPath();
+ hist.forEach((pt, idx) => {
+ const px = padL2 + (pt.t / maxT) * w2;
+ const py = padT2 + h2 - (Math.min(yMax2, pt[key]) / yMax2) * h2;
+ if (idx === 0) g2.moveTo(px, py); else g2.lineTo(px, py);
+ });
+ g2.stroke();
+ g2.setLineDash([]);
+ };
+ plotLine2("n_wait", "#8b5cf6");
+ }
+}
+
+function drawAuditChart() {
+ const r = devicePixelRatio || 1;
+ const hist = ALINEA.auditHistory;
+ const maxT = Math.max(600, hist.length ? hist[hist.length - 1].t : 600);
+ const padL = 52 * r, padR = 52 * r, padT = 12 * r, padB = 34 * r;
+
+ const { plotW: w, plotH: h } = drawAxesFrame(gaud, aud.width, aud.height, r, {
+ padL, padR, padT, padB,
+ xMin: 0, xMax: maxT, xTicks: 6,
+ yMin: 0, yMax: 2800, yTicks: 4,
+ xLabel: "Simulation Time t [s] (Detector 2 @ x = 2400 m)",
+ yLabel: "Flow [veh/h]",
+ yRightMax: 140,
+ yRightLabel: "Speed [km/h]"
+ });
+
+ if (hist.length > 0) {
+ const plotAudit = (key, maxVal, color, dash = []) => {
+ gaud.strokeStyle = color;
+ gaud.lineWidth = 2 * r;
+ gaud.setLineDash(dash);
+ gaud.beginPath();
+ hist.forEach((pt, idx) => {
+ const px = padL + (pt.t / maxT) * w;
+ const py = padT + h - (Math.min(maxVal, Math.max(0, pt[key])) / maxVal) * h;
+ if (idx === 0) gaud.moveTo(px, py); else gaud.lineTo(px, py);
+ });
+ gaud.stroke();
+ gaud.setLineDash([]);
+ };
+ plotAudit("truthDemand", 2800, "#94a3b8", [4 * r, 3 * r]);
+ plotAudit("sensFlow", 2800, "#2f6fed");
+ plotAudit("truthSpdKmh", 140, "#f59e0b", [4 * r, 3 * r]);
+ plotAudit("sensSpdKmh", 140, "#10b981");
+ }
+}
+
+function drawVehicleProbeChart() {
+ const r = devicePixelRatio || 1;
+ const tr = vehTraces.get(trackedVehId);
+ const pts = tr ? tr.pts : [];
+ const t0 = pts.length > 0 ? pts[0].t : 0;
+ const t1 = pts.length > 0 ? Math.max(t0 + 30, pts[pts.length - 1].t) : 30;
+ const lastPt = pts.length > 0 ? pts[pts.length - 1] : null;
+
+ const padL = 48 * r, padR = 14 * r, padT = 12 * r, padB = 34 * r;
+ const xTitle = lastPt
+ ? `Time t [s] — Veh #${tr.id} (${tr.origin === "R" ? "Ramp" : "Main"}, v=${lastPt.speedKmh.toFixed(1)} km/h, s=${lastPt.gap.toFixed(1)} m, a=${lastPt.acc.toFixed(2)} m/s²)`
+ : "Simulation Time t [s]";
+
+ const { plotW: w, plotH: h } = drawAxesFrame(gveh, vehPlot.width, vehPlot.height, r, {
+ padL, padR, padT, padB,
+ xMin: t0, xMax: t1, xTicks: 6,
+ yMin: 0, yMax: 150, yTicks: 5,
+ xLabel: xTitle,
+ yLabel: "Speed [km/h] / Gap [m]"
+ });
+
+ if (pts.length === 0) {
+ const mut = cs.getPropertyValue("--mut").trim() || "#5b6577";
+ gveh.fillStyle = mut;
+ gveh.font = (11 * r) + "px system-ui";
+ gveh.textAlign = "center";
+ gveh.fillText("Waiting for vehicle telemetry...", padL + w / 2, padT + h / 2);
+ return;
+ }
+
+ const plotSeries = (fnY, color) => {
+ gveh.strokeStyle = color;
+ gveh.lineWidth = 2 * r;
+ gveh.beginPath();
+ pts.forEach((pt, idx) => {
+ const px = padL + ((pt.t - t0) / (t1 - t0)) * w;
+ const py = padT + h - Math.min(1, Math.max(0, fnY(pt))) * h;
+ if (idx === 0) gveh.moveTo(px, py); else gveh.lineTo(px, py);
+ });
+ gveh.stroke();
+ };
+
+ plotSeries(pt => pt.speedKmh / 150, "#2f6fed");
+ plotSeries(pt => pt.gap / 150, "#10b981");
+ plotSeries(pt => (pt.acc + 9) / 12, "#ef4444");
+}
+
+// ---------- Road Canvases ----------
+const cv = $("cv"), g = cv.getContext("2d");
+const cvZoom = $("cvZoom"), gz = cvZoom.getContext("2d");
+let W = 0, H = 0, Wz = 0, Hz = 0, col = {};
+
+function readCol() {
+ cs = getComputedStyle(document.documentElement);
+ for (const k of ["road", "mark", "zone", "fg", "mut", "grass"]) {
+ col[k] = cs.getPropertyValue("--" + k).trim();
+ }
+}
+
+function resize() {
+ const r = devicePixelRatio || 1;
+ W = cv.clientWidth;
+ H = cv.clientHeight;
+ cv.width = W * r;
+ cv.height = H * r;
+ g.setTransform(r, 0, 0, r, 0, 0);
+
+ Wz = cvZoom.clientWidth;
+ Hz = cvZoom.clientHeight;
+ cvZoom.width = Wz * r;
+ cvZoom.height = Hz * r;
+ gz.setTransform(r, 0, 0, r, 0, 0);
+
+ readCol();
+ clearCharts();
+ draw();
+}
+
+addEventListener("resize", resize);
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change", () => setTimeout(() => { readCol(); clearCharts(); draw(); }, 50));
+
+function drawDetectorIcon(ctx, xPx, yPx, label, sublabel, accentColor = "#0ea5e9") {
+ ctx.save();
+ ctx.fillStyle = accentColor === "#f59e0b" ? "rgba(245, 158, 11, 0.28)" : "rgba(14, 165, 233, 0.28)";
+ ctx.strokeStyle = accentColor;
+ ctx.lineWidth = 2.2;
+ const boxW = 14;
+ const boxH = 22;
+ ctx.beginPath();
+ ctx.roundRect(xPx - boxW / 2, yPx - boxH / 2, boxW, boxH, 3);
+ ctx.fill();
+ ctx.stroke();
+
+ ctx.strokeStyle = "#facc15";
+ ctx.lineWidth = 1.4;
+ ctx.strokeRect(xPx - 4, yPx - 7, 8, 5);
+ ctx.strokeRect(xPx - 4, yPx + 2, 8, 5);
+
+ ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+ ctx.beginPath();
+ ctx.roundRect(xPx - 36, yPx - boxH / 2 - 26, 72, 22, 4);
+ ctx.fill();
+
+ ctx.fillStyle = accentColor === "#f59e0b" ? "#fbbf24" : "#38bdf8";
+ ctx.font = "bold 10px system-ui,sans-serif";
+ ctx.textAlign = "center";
+ ctx.fillText(label, xPx, yPx - boxH / 2 - 15);
+ if (sublabel) {
+ ctx.fillStyle = "#f8fafc";
+ ctx.font = "9px system-ui,sans-serif";
+ ctx.fillText(sublabel, xPx, yPx - boxH / 2 - 6);
+ }
+ ctx.restore();
+}
+
+function drawSignalIcon(ctx, xPx, yPx, isGreen) {
+ ctx.save();
+ ctx.strokeStyle = "#64748b";
+ ctx.lineWidth = 2.5;
+ ctx.beginPath();
+ ctx.moveTo(xPx, yPx - 22);
+ ctx.lineTo(xPx, yPx + 16);
+ ctx.stroke();
+
+ ctx.fillStyle = "#0f172a";
+ ctx.strokeStyle = "#cbd5e1";
+ ctx.lineWidth = 1.5;
+ ctx.beginPath();
+ ctx.roundRect(xPx - 8, yPx - 16, 16, 32, 5);
+ ctx.fill();
+ ctx.stroke();
+
+ ctx.fillStyle = !isGreen ? "#ef4444" : "#3f1515";
+ ctx.beginPath();
+ ctx.arc(xPx, yPx - 7, 4.8, 0, Math.PI * 2);
+ ctx.fill();
+ if (!isGreen) {
+ ctx.shadowColor = "#ef4444";
+ ctx.shadowBlur = 10;
+ ctx.fill();
+ ctx.shadowBlur = 0;
+ }
+
+ ctx.fillStyle = isGreen ? "#22c55e" : "#12301d";
+ ctx.beginPath();
+ ctx.arc(xPx, yPx + 7, 4.8, 0, Math.PI * 2);
+ ctx.fill();
+ if (isGreen) {
+ ctx.shadowColor = "#22c55e";
+ ctx.shadowBlur = 10;
+ ctx.fill();
+ ctx.shadowBlur = 0;
+ }
+
+ ctx.fillStyle = isGreen ? "#16a34a" : "#dc2626";
+ ctx.font = "bold 9px system-ui,sans-serif";
+ ctx.textAlign = "center";
+ ctx.fillText(P.meter ? (isGreen ? "GO" : "STOP") : "OPEN", xPx, yPx + 26);
+ ctx.restore();
+}
+
+function drawRoadScene(ctx, width, height, x0, x1, trueScale) {
+ const sx = width / (x1 - x0);
+ const X = x => (x - x0) * sx;
+ const len = activeGlob.len.val;
+ const meanV0 = activeDist.v0.mu;
+
+ const lw = trueScale ? Math.max(14, 3.7 * sx) : Math.max(11, Math.min(26, sx * 26));
+ const yM = height * 0.48;
+ const yR = yM + lw;
+ const dy = trueScale ? Math.min(height * 0.34, 65) : Math.min(height * 0.36, 105);
+
+ ctx.fillStyle = col.grass;
+ ctx.fillRect(0, 0, width, height);
+
+ ctx.lineCap = "butt";
+ ctx.lineJoin = "miter";
+ ctx.strokeStyle = col.road;
+ ctx.lineWidth = lw + 0.6;
+
+ // Mainline
+ ctx.beginPath();
+ ctx.moveTo(X(0), yM);
+ ctx.lineTo(X(C.xend), yM);
+ ctx.stroke();
+
+ // On-ramp & Merge lane
+ ctx.beginPath();
+ ctx.moveTo(X(C.xr0), yR + dy);
+ ctx.lineTo(X(C.xms), yR);
+ ctx.lineTo(X(C.xme), yR);
+ ctx.stroke();
+
+ // Merge zone highlight
+ ctx.fillStyle = col.zone;
+ ctx.fillRect(X(C.xms), yM - lw / 2, X(C.xme) - X(C.xms), lw * 2);
+
+ // Dashed lane lines
+ ctx.strokeStyle = col.mark;
+ ctx.lineWidth = 1;
+ ctx.setLineDash([8, 10]);
+ ctx.beginPath();
+ ctx.moveTo(X(0), yM - lw / 2);
+ ctx.lineTo(X(C.xend), yM - lw / 2);
+ ctx.stroke();
+
+ ctx.beginPath();
+ ctx.moveTo(X(C.xms), yM + lw / 2);
+ ctx.lineTo(X(C.xme), yM + lw / 2);
+ ctx.stroke();
+ ctx.setLineDash([]);
+
+ // End of merge lane red line
+ ctx.strokeStyle = "#e5322d";
+ ctx.lineWidth = 2;
+ ctx.beginPath();
+ ctx.moveTo(X(C.xme), yR - lw / 2);
+ ctx.lineTo(X(C.xme), yR + lw / 2);
+ ctx.stroke();
+
+ // Grey square nodes
+ ctx.fillStyle = "#9aa4b6";
+ for (const x of [0, C.xsens3, C.xms, C.xme, C.xsens2, C.xend]) {
+ ctx.fillRect(X(x) - 4, yM - 4, 8, 8);
+ }
+ ctx.fillRect(X(C.xr0) - 4, yR + dy - 4, 8, 8);
+
+ // Detector loop icons
+ drawDetectorIcon(ctx, X(C.xr0), yR + dy, "Sensor 1", `Occ ${(ALINEA.lastOcc1 * 100).toFixed(0)}%`, "#0ea5e9");
+ drawDetectorIcon(ctx, X(C.xsens3), yM, "Detector 3", `Occ ${(ALINEA.lastOcc3 * 100).toFixed(0)}%`, "#f59e0b");
+ drawDetectorIcon(ctx, X(C.xsens2), yM, "Detector 2", `Occ ${(ALINEA.lastOcc2 * 100).toFixed(0)}%`, "#0ea5e9");
+
+ // Traffic Control Ramp Signal Icon
+ drawSignalIcon(ctx, X(C.xms) - 12, yR + lw / 2 + 18, G);
+
+ // Segment labels
+ ctx.fillStyle = col.mut;
+ ctx.font = "11px system-ui,sans-serif";
+ ctx.textAlign = "center";
+ const yT = yM - lw / 2 - 10;
+ ctx.fillText("Highway 1350 m", X(675), yT);
+ ctx.fillText("400 m", X(1550), yT);
+ ctx.fillText("Merge 250 m", X(1875), yT);
+ ctx.fillText("Highway 400 m", X(2200), yT);
+ ctx.fillText("Highway 2850 m", X(3825), yT);
+ ctx.fillText("On-ramp 400 m", X(C.xr0) + 45, yR + dy + 22);
+
+ // Distance axis ticks
+ const st = trueScale ? 50 : (full ? 500 : 100);
+ for (let x = Math.ceil(Math.max(0, x0) / st) * st; x <= x1; x += st) {
+ ctx.fillRect(X(x), height - 16, 1, 5);
+ ctx.fillText(x + " m", X(x), height - 4);
+ }
+
+ const cl = trueScale ? Math.max(3, len * sx) : Math.max(7, len * sx * 3);
+ const ch = trueScale ? Math.max(2.5, C.vehWidth * sx) : Math.max(5, lw * 0.45);
+
+ const drawCar = (v, y, ang) => {
+ ctx.save();
+ ctx.translate(X(v.x), y);
+ ctx.rotate(ang);
+ ctx.fillStyle = v.crashed ? "#e5322d" : `hsl(${Math.round(120 * Math.min(1, (v.v * 3.6) / meanV0))},70%,45%)`;
+ ctx.beginPath();
+ ctx.roundRect(-cl, -ch / 2, cl, ch, trueScale ? 1 : 2);
+ ctx.fill();
+
+ if (v.id === trackedVehId) {
+ ctx.strokeStyle = "#facc15";
+ ctx.lineWidth = 2;
+ ctx.strokeRect(-cl - 2, -ch / 2 - 2, cl + 4, ch + 4);
+ }
+
+ if (v.crashed) {
+ ctx.strokeStyle = "#fff";
+ ctx.lineWidth = 1.5;
+ ctx.beginPath();
+ ctx.moveTo(-cl / 2 - 3, -3);
+ ctx.lineTo(-cl / 2 + 3, 3);
+ ctx.moveTo(-cl / 2 + 3, -3);
+ ctx.lineTo(-cl / 2 - 3, 3);
+ ctx.stroke();
+ }
+ ctx.restore();
+ };
+
+ if (Array.isArray(L0)) {
+ for (const v of L0) {
+ if (v.x > x0 - 20 && v.x < x1 + 20) drawCar(v, yM, 0);
+ }
+ }
+ if (Array.isArray(R)) {
+ const ang = Math.atan2(-dy, (C.xms - C.xr0) * sx);
+ for (const v of R) {
+ if (v.x < x0 - 20 || v.x > x1 + 20) continue;
+ if (v.x >= C.xms) drawCar(v, yR, 0);
+ else drawCar(v, yR + (dy * (C.xms - v.x)) / (C.xms - C.xr0), ang);
+ }
+ }
+}
+
+function draw() {
+ if (!W || !H || cv.clientWidth !== W) {
+ const r = devicePixelRatio || 1;
+ if (cv.clientWidth > 0 && cv.clientHeight > 0) {
+ W = cv.clientWidth; H = cv.clientHeight;
+ cv.width = W * r; cv.height = H * r;
+ g.setTransform(r, 0, 0, r, 0, 0);
+ }
+ if (cvZoom.clientWidth > 0 && cvZoom.clientHeight > 0) {
+ Wz = cvZoom.clientWidth; Hz = cvZoom.clientHeight;
+ cvZoom.width = Wz * r; cvZoom.height = Hz * r;
+ gz.setTransform(r, 0, 0, r, 0, 0);
+ }
+ }
+ if (!W || !H) return;
+ const [x0, x1] = full ? [-60, C.xend + 60] : [1050, 2700];
+ drawRoadScene(g, W, H, x0, x1, false);
+
+ if (Wz > 0 && Hz > 0) {
+ drawRoadScene(gz, Wz, Hz, 1250, 2500, true);
+ }
+}
+
+// ---------- Animation & Frame Loop ----------
+let last = performance.now(), acc = 0, sa = 0;
+
+function frame(now) {
+ const dtReal = Math.min(0.1, (now - last) / 1000);
+ last = now;
+
+ if (!paused) {
+ acc += dtReal * P.speed;
+ let k = 0;
+ while (acc >= 1.0 && k < 150) {
+ step(1.0);
+ acc -= 1.0;
+ k++;
+ }
+ if (k === 150) acc = 0;
+ }
+
+ draw();
+ sa += dtReal;
+ if (sa >= 0.25) {
+ sa = 0;
+ stats();
+ drawVehicleProbeChart();
+ }
+ requestAnimationFrame(frame);
+}
+
+function stats() {
+ let sv = 0, c = 0;
+ for (const v of L0) {
+ sv += v.v;
+ c++;
+ }
+ const meanV0 = activeDist.v0.mu;
+ const dl = S.vht - S.vkt / meanV0;
+ const o = {
+ t: Math.floor(t) + " s",
+ dm: Math.round(qIn()) + " + " + Math.round(qR()) + " veh/h",
+ n: c + R.length,
+ v: (c ? (sv / c) * 3.6 : 0).toFixed(0) + " km/h",
+ q: Math.round(exits.length * 60) + " veh/h",
+ rq: R.length,
+ uq: arr.m.q + arr.r.q,
+ mg: S.merges + " (" + S.forced + ")",
+ cr: S.crashes,
+ cl: S.clips,
+ gap: S.mg > 1e8 ? "–" : S.mg.toFixed(1) + " m",
+ vkt: S.vkt.toFixed(0) + " km",
+ vht: S.vht.toFixed(1) + " h",
+ dl: dl.toFixed(1) + " veh·h"
+ };
+ for (const k in o) {
+ $("st_" + k).textContent = o[k];
+ }
+}
+
+// UI Button Handlers
+$("bNewSeed").onclick = () => {
+ const s = Math.floor(Math.random() * 900000) + 100000;
+ $("seedInp").value = s;
+ reset();
+ $("msg").textContent = `New seed ${s} applied and simulation reset.`;
+};
+
+$("seedInp").onchange = () => {
+ reset();
+ $("msg").textContent = `Seed ${$("seedInp").value} applied and simulation reset.`;
+};
+
+$("vehSelect").onchange = e => {
+ trackedVehId = Number(e.target.value);
+ autoTrackLatest = false;
+ drawVehicleProbeChart();
+};
+
+$("bPinVeh").onclick = () => {
+ autoTrackLatest = true;
+ const keys = Array.from(vehTraces.keys());
+ if (keys.length) {
+ trackedVehId = keys[keys.length - 1];
+ refreshVehDropdown();
+ drawVehicleProbeChart();
+ }
+};
+
+$("bPause").onclick = e => {
+ paused = !paused;
+ e.target.textContent = paused ? "Resume" : "Pause";
+};
+
+$("bReset").onclick = () => {
+ activeDist = JSON.parse(JSON.stringify(pendingDist));
+ activeGlob = JSON.parse(JSON.stringify(pendingGlob));
+ clearPending();
+ reset();
+ $("msg").textContent = "Reset – current parameter inputs applied.";
+};
+
+$("bView").onclick = e => {
+ full = !full;
+ e.target.textContent = full ? "Zoom to merge" : "Show full road";
+ draw();
+};
+
+$("bCrash").onclick = toggleCrash;
+
+$("bTab").onclick = () => {
+ const u = URL.createObjectURL(new Blob(["<!DOCTYPE html>\n" + document.documentElement.outerHTML], { type: "text/html" }));
+ if (!window.open(u, "_blank")) {
+ const a = document.createElement("a");
+ a.href = u;
+ a.download = "onramp_sim_updated_12.html";
+ a.click();
+ $("msg").textContent = "Pop-ups are blocked here, so the file was downloaded as onramp_sim_updated_12.html.";
+ }
+};
+
+addEventListener("keydown", e => {
+ if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+ if (e.key === "c" || e.key === "C") toggleCrash();
+ if (e.key === " ") {
+ e.preventDefault();
+ $("bPause").click();
+ }
+});
+
+function init() {
+ renderParamTable();
+ reset();
+ resize();
+ requestAnimationFrame(frame);
+}
+if (document.readyState === "loading") {
+ document.addEventListener("DOMContentLoaded", init);
+} else {
+ init();
+}
+window.addEventListener("load", () => {
+ resize();
+});
+</script>
+</body>
+</html>
