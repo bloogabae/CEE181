@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>On-ramp bottleneck – interactive traffic simulation</title>
+<title>On-ramp bottleneck – interactive traffic simulation (IDM+CAH &amp; IRSA Mode 3 CACC2)</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E%F0%9F%9A%97%3C/text%3E%3C/svg%3E">
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
@@ -17,6 +17,7 @@ h1{font-size:18px;margin:0}
 .btns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
 button:hover{border-color:var(--acc)}
+button:disabled{opacity:.5;cursor:not-allowed}
 button.primary{background:var(--acc);color:#fff;border-color:var(--acc)}
 button.danger{border-color:#d9534f;color:#d9534f}
 button.on{background:#d9534f;color:#fff}
@@ -59,12 +60,21 @@ th{color:var(--mut);font-weight:600;font-size:12px}
 .badge.cal{background:rgba(245,158,11,.15);color:#d97706;border-color:#f59e0b}
 .probe-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px;font-size:12px;color:var(--mut)}
 .probe-bar select,.probe-bar input{font-size:12px;padding:3px 6px}
+.batch-grid{display:grid;grid-template-columns:1fr;gap:12px;margin-top:10px}
+.batch-item{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg)}
+.batch-item-hdr{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.batch-item-hdr strong{font-size:13.5px}
+.batch-item-metrics{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+.batch-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:10px}
+.batch-pair canvas{display:block;width:100%;height:230px;background:var(--chart);border:1px solid var(--line);border-radius:8px}
+.prog-wrap{width:100%;height:8px;background:var(--bg);border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:8px 0}
+.prog-bar{height:100%;width:0%;background:var(--acc);transition:width .15s}
 </style>
 </head>
 <body>
 <main>
 <header>
- <h1>On-ramp bottleneck – interactive traffic simulation (Enhanced IDM + CAH)</h1>
+ <h1>On-ramp bottleneck – interactive traffic simulation (IDM+CAH &amp; IRSA Mode 3 CACC2)</h1>
  <div class="btns">
  <div class="seed-box" title="PRNG Seed for reproducible runs">
  <span>Seed:</span>
@@ -79,18 +89,56 @@ th{color:var(--mut);font-weight:600;font-size:12px}
  </div>
 </header>
 
+<div class="card" id="batchCard">
+ <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
+ <div>
+ <h2 style="margin:0">Surge Test Suite Add-On (Seed 912871 | 45 min Run | 15–45 min Analysis Window)</h2>
+ <p class="note" style="margin:2px 0 0">Mainline: <b>1700 veh/h</b> | On-ramp: <b>600 veh/h</b> with <b>+400 veh/h surge (1000 veh/h) from 900–1500 s</b> | Plots &amp; metrics evaluated strictly over <b>15 min – 45 min (900–2700 s)</b>.</p>
+ </div>
+ <div class="btns">
+ <button id="bRunAllBatch" class="primary">Run All 7 Scenarios (45 min)</button>
+ <button id="bStopBatch" class="danger" disabled>Stop Batch</button>
+ <button id="bClearBatch">Clear Results</button>
+ </div>
+ </div>
+
+ <div class="prog-wrap" id="batchProgWrap" style="display:none"><div class="prog-bar" id="batchProgBar"></div></div>
+ <p class="note" id="batchStatus" style="font-weight:600;color:var(--fg)">Ready. Click "Run All 7 Scenarios" or run an individual scenario below.</p>
+
+ <div class="tbl-wrap" style="margin-top:8px">
+ <table>
+ <thead>
+ <tr>
+ <th>Scenario</th>
+ <th>CAV %</th>
+ <th>Comms / Range</th>
+ <th>Shockwave Dur. (&lt;35 km/h)</th>
+ <th>Max Upstream Reach</th>
+ <th>Mean Speed (15–45m)</th>
+ <th>Total Delay (15–45m)</th>
+ <th>Greenshields Cap.</th>
+ <th>Action</th>
+ </tr>
+ </thead>
+ <tbody id="batchTableBody"></tbody>
+ </table>
+ </div>
+
+ <div class="batch-grid" id="batchPlotsContainer"></div>
+</div>
+
 <div class="card">
  <canvas id="cv"></canvas>
- <h2 style="margin-top:10px">Zoomed Merge &amp; Corridor View (True 1:1 Vehicle Scale: Length × Width)</h2>
+ <h2 style="margin-top:10px">Zoomed Merge &amp; Corridor View (True 1:1 Vehicle Scale — Solid Cyan = CACC2 | Dashed Amber = ACC Fallback)</h2>
  <canvas id="cvZoom"></canvas>
- <p class="note" id="msg">One-directional highway with an on-ramp merging at 1750 m (250 m merge lane) governed by Enhanced IDM with Constant-Acceleration Heuristic (CAH, Kesting et al. 2010). Detectors: Sensor 1 (ramp entry 1350 m), Detector 2 (downstream mainline 2400 m), and Detector 3 (reporting-only upstream mainline 1350 m).</p>
+ <p class="note" id="msg">Mixed traffic highway: Human vehicles follow Enhanced IDM+CAH (Kesting et al. 2010); CAVs operate in IRSA Mode 3 CACC2 (van Arem et al. 2007) with 1D DSRC V2V look-ahead (up to 3 predecessors) and merge-intent broadcasts, or fall back to radar-only ACC when CACC communication is disabled.</p>
 </div>
 
 <div class="card"><div class="stats" id="stats"></div></div>
 
 <div class="card charts">
  <div>
- <h2 id="tsTitle">Time–Space &amp; Shockwave Fronts (15-min Window 1)</h2>
+ <h2 id="tsTitle">Time–Space &amp; Shockwave Fronts (15-min Sliding Window)</h2>
  <div class="legend">
  <span class="leg-item"><span class="leg-swatch" style="background:linear-gradient(90deg,#c22525,#c2a825,#25a844)"></span>Speed (0 → v₀)</span>
  <span class="leg-item"><span class="leg-swatch" style="background:#d946ef"></span>Shockwave Front (&lt;35 km/h)</span>
@@ -163,7 +211,7 @@ th{color:var(--mut);font-weight:600;font-size:12px}
 </div>
 
 <div class="card">
- <h2>IDM &amp; CAH driver parameters – edit, then press Apply &amp; reset</h2>
+ <h2>Human IDM+CAH &amp; CAV IRSA Mode 3 Parameters – edit, then press Apply &amp; reset</h2>
  <div class="tbl-wrap">
  <table>
  <thead>
@@ -180,7 +228,7 @@ th{color:var(--mut);font-weight:600;font-size:12px}
  <tbody id="paramBody"></tbody>
  </table>
  </div>
- <p class="note">Each car draws aggressiveness <i>agg</i>, v₀, s₀, and b from a bounded normal distribution (mean μ, std dev σ, truncated to [min, max]). Aggressiveness maps T = T_max − agg·(T_max − T_min) and a = a_min + agg·(a_max − a_min). Coolness factor <i>c</i> blends standard IDM with Kesting et al. (2010) Constant-Acceleration Heuristic (CAH) to eliminate harsh braking on cut-ins (set c = 0 for pure IDM). Edits take effect on Reset.</p>
+ <p class="note">Human drivers draw bounded normal parameters from the upper block (Enhanced IDM+CAH). CAVs draw from the CAV block and execute <b>IRSA Mode 3 CACC2</b> (PD control on direct radar leader + average speed damping over up to 3 upstream same-lane CAVs + cooperative merge awareness), or fall back to radar-only ACC when CACC communication is disabled. Edits take effect on Reset.</p>
  <div class="param-btns">
  <button id="bApply" class="primary">Apply &amp; reset</button>
  <button id="bIdentical">Identical drivers (σ = 0)</button>
@@ -195,37 +243,64 @@ th{color:var(--mut);font-weight:600;font-size:12px}
 <script>
 "use strict";
 
-// Constants
+// ============================================================================
+// CONSTANTS & SOURCES REGISTRY
+// ============================================================================
 const C = {
  x0: 0,
- xr0: 1350, // Ramp start & Sensor 1
- xsens3: 1350, // Detector 3: reporting-only mainline sensor 400 m behind start of acceleration lane (1750 - 400)
- xms: 1750, // Merge lane start & meter stop line
- xme: 2000, // Merge lane end
- xdens0: 2250, // Density window start
- xdens1: 3250, // Density window end
- xs: 2750, // Count station
- xcrash: 2600, // Manual crash target
- xsens2: 2400, // Marker node & Detector 2 (400 m downstream of merge end)
- xend: 5250, // Mainline end
- vehWidth: 2.0 // Standard vehicle width (m) for 1:1 true-scale zoomed view
+ xr0: 1350,
+ xsens3: 1350,
+ xms: 1750,
+ xme: 2000,
+ xdens0: 2250,
+ xdens1: 3250,
+ xs: 2750,
+ xcrash: 2600,
+ xsens2: 2400,
+ xend: 5250,
+ vehWidth: 2.0,
+
+ c_light: 2.99792458e8,
+ f_dsrc: 5.9e9,
+ r_dsrc: 6.0e6,
+ l_bsm: 2400,
+ t_preamble: 40e-6,
+ t_aifs: 58e-6,
+ t_slot: 13e-6,
+ cw_min: 15,
+ f_doppler_ref: 1180.0,
+ t_doppler_max: 0.002,
+
+ d_clear_base: 120.0,
+ d_cutoff_base: 225.0,
+ p_drop_near: 0.01,
+ p_drop_edge: 0.50,
+
+ irsa_lookahead: 3,
+ irsa_k1: 0.23,
+ irsa_k2: 0.58,
+ sub_steps: 10
 };
 
-// Default Driver & Global Parameters (includes Kesting et al. 2010 CAH coolness factor c)
 const DEFAULT_DIST = {
- agg: { label: "Aggressiveness index", symbol: "agg", unit: "–", mu: 0.50, sd: 0.10, min: 0.35, max: 0.65, step: 0.05 },
- v0: { label: "Desired speed", symbol: "v₀", unit: "km/h", mu: 120, sd: 12, min: 96, max: 144, step: 1 },
- T: { label: "Desired time gap (from agg)", symbol: "T", unit: "s", mu: 1.0, sd: 0.3, min: 0.5, max: 1.6, step: 0.05 },
- s0: { label: "Minimum gap", symbol: "s₀", unit: "m", mu: 2.0, sd: 0.45, min: 1.1, max: 2.9, step: 0.1 },
- a: { label: "Max acceleration (from agg)", symbol: "a", unit: "m/s²", mu: 1.0, sd: 0.35, min: 0.3, max: 1.7, step: 0.05 },
- b: { label: "Comfortable deceleration", symbol: "b", unit: "m/s²", mu: 1.5, sd: 0.4, min: 0.7, max: 2.3, step: 0.05 }
+ agg: { label: "Human Aggressiveness index", symbol: "agg", unit: "–", mu: 0.50, sd: 0.10, min: 0.35, max: 0.65, step: 0.05 },
+ v0: { label: "Human Desired speed", symbol: "v₀", unit: "km/h", mu: 120, sd: 12, min: 96, max: 144, step: 1 },
+ T: { label: "Human Desired time gap (from agg)", symbol: "T", unit: "s", mu: 1.0, sd: 0.3, min: 0.5, max: 1.6, step: 0.05 },
+ s0: { label: "Human Minimum gap", symbol: "s₀", unit: "m", mu: 2.0, sd: 0.45, min: 1.1, max: 2.9, step: 0.1 },
+ a: { label: "Human Max acceleration (from agg)", symbol: "a", unit: "m/s²", mu: 1.0, sd: 0.35, min: 0.3, max: 1.7, step: 0.05 },
+ b: { label: "Human Comfortable deceleration", symbol: "b", unit: "m/s²", mu: 1.5, sd: 0.4, min: 0.7, max: 2.3, step: 0.05 },
+ cav_v0: { label: "CAV Desired speed", symbol: "v₀,cav", unit: "km/h", mu: 120, sd: 4, min: 110, max: 130, step: 1 },
+ cav_T: { label: "CAV CACC2 time headway", symbol: "T_cav", unit: "s", mu: 0.65, sd: 0.05, min: 0.50, max: 0.90, step: 0.05 },
+ cav_s0: { label: "CAV Standstill gap", symbol: "s₀,cav", unit: "m", mu: 1.5, sd: 0.15, min: 1.0, max: 2.0, step: 0.1 },
+ cav_a: { label: "CAV Max acceleration", symbol: "a_cav", unit: "m/s²", mu: 1.4, sd: 0.1, min: 1.0, max: 1.8, step: 0.05 },
+ cav_b: { label: "CAV Comfortable deceleration", symbol: "b_cav", unit: "m/s²", mu: 2.0, sd: 0.1, min: 1.5, max: 2.5, step: 0.05 }
 };
 
 const DEFAULT_GLOB = {
  delta: { label: "Acceleration exponent", symbol: "δ", unit: "–", val: 4.0, min: 1.0, max: 10.0, step: 0.5 },
  len: { label: "Vehicle length", symbol: "l", unit: "m", val: 5.0, min: 2.0, max: 15.0, step: 0.5 },
  rcap: { label: "Ramp speed limit", symbol: "v_ramp", unit: "km/h", val: 90, min: 30, max: 130, step: 5 },
- cool: { label: "CAH coolness factor (0 = pure IDM)", symbol: "c", unit: "–", val: 0.99, min: 0.0, max: 1.0, step: 0.01 }
+ cool: { label: "Human CAH coolness factor (0 = pure IDM)", symbol: "c", unit: "–", val: 0.99, min: 0.0, max: 1.0, step: 0.01 }
 };
 
 let activeDist = JSON.parse(JSON.stringify(DEFAULT_DIST));
@@ -233,10 +308,12 @@ let pendingDist = JSON.parse(JSON.stringify(DEFAULT_DIST));
 let activeGlob = JSON.parse(JSON.stringify(DEFAULT_GLOB));
 let pendingGlob = JSON.parse(JSON.stringify(DEFAULT_GLOB));
 
-// Live Scenario & Control Parameters
 const P = {
  qin: 1700,
  qr: 600,
+ cavPen: 50,
+ dsrcScale: 1.0,
+ disableCacc: 0,
  bs: 2.0,
  forced: 0,
  meter: 0,
@@ -249,9 +326,12 @@ const P = {
 };
 
 const DEFS = [
- ["Demand (Constant)", [
+ ["Demand & Fleet Mix", [
  ["qin", "Mainline demand", "veh/h", 200, 2600, 50],
- ["qr", "On-ramp demand", "veh/h", 0, 1200, 25]
+ ["qr", "On-ramp demand", "veh/h", 0, 1200, 25],
+ ["cavPen", "CAV penetration (IRSA CACC2)", "%", 0, 100, 5],
+ ["dsrcScale", "DSRC range degradation scale (1/range)", "×", 0.25, 4.0, 0.25],
+ ["disableCacc", "Disable CACC comm (ACC fallback)", "chk"]
  ]],
  ["Merge and ramp", [
  ["bs", "Safe braking limit b_safe", "m/s²", 0.5, 4.0, 0.1],
@@ -270,7 +350,6 @@ const DEFS = [
 
 const $ = id => document.getElementById(id);
 
-// Seeded PRNG (Mulberry32)
 let currentSeed = Math.floor(Math.random() * 900000) + 100000;
 let rngState = currentSeed;
 $("seedInp").value = currentSeed;
@@ -305,7 +384,61 @@ function truncNormal(mean, sd, lo, hi) {
  return clamp(mean);
 }
 
-// Build Driver Parameter Table
+function dsrcPacketDropProb(dist1D) {
+ const d = Math.abs(dist1D);
+ const invScale = 1.0 / Math.max(0.1, P.dsrcScale);
+ const dClear = C.d_clear_base * invScale;
+ const dCutoff = C.d_cutoff_base * invScale;
+
+ if (d > dCutoff) return 1.0;
+ if (d <= dClear) return C.p_drop_near;
+
+ const u = (d - dClear) / Math.max(1e-6, dCutoff - dClear);
+ return C.p_drop_near + (C.p_drop_edge - C.p_drop_near) * u;
+}
+
+function dsrcTransmissionDelay(dist1D, vRel) {
+ const d = Math.abs(dist1D);
+ const dCutoff = C.d_cutoff_base / Math.max(0.1, P.dsrcScale);
+
+ const tProp = d / C.c_light;
+ const tTx = C.t_preamble + C.l_bsm / C.r_dsrc;
+ const backoffSlots = Math.floor(rnd() * (C.cw_min + 1));
+ const tMac = C.t_aifs + backoffSlots * C.t_slot;
+
+ const fDoppler = (Math.abs(vRel) / C.c_light) * C.f_dsrc;
+ const dopplerRatio = fDoppler / C.f_doppler_ref;
+ const rangeRatio = Math.min(d / Math.max(1.0, dCutoff), 1.0);
+ const tDoppler = C.t_doppler_max * (dopplerRatio * dopplerRatio) * (rangeRatio * rangeRatio);
+
+ return tProp + tTx + tMac + tDoppler;
+}
+
+function receiveV2VState(rx, tx, simTime) {
+ if (P.disableCacc) return null;
+
+ const dist1D = Math.abs(tx.x - rx.x);
+ const pDrop = dsrcPacketDropProb(dist1D);
+ const dropped = rnd() < pDrop;
+
+ if (!rx.v2vCache) rx.v2vCache = new Map();
+
+ if (!dropped) {
+ const delay = dsrcTransmissionDelay(dist1D, tx.v - rx.v);
+ const estX = tx.x + tx.v * delay;
+ const pkt = { t: simTime, x: estX, v: tx.v, acc: tx.acc, merging: tx.merging || false };
+ rx.v2vCache.set(tx.id, pkt);
+ return pkt;
+ }
+
+ const cached = rx.v2vCache.get(tx.id);
+ if (cached && (simTime - cached.t) <= 0.4) {
+ const age = simTime - cached.t;
+ return { t: cached.t, x: cached.x + cached.v * age, v: cached.v, acc: cached.acc, merging: cached.merging };
+ }
+ return null;
+}
+
 function renderParamTable() {
  const tbody = $("paramBody");
  tbody.innerHTML = "";
@@ -409,7 +542,20 @@ $("bDefaults").onclick = () => {
  markPending();
 };
 
-// Build Scenario & Control Sliders/Inputs
+function syncControlUI(k, val) {
+ P[k] = val;
+ if (k === "meter" || k === "disableCacc" || k === "forced") {
+ const chk = $("s_" + k);
+ if (chk) chk.checked = Boolean(val);
+ if (k === "meter") updateMeterBadge();
+ } else {
+ const rng = $("r_" + k);
+ const num = $("n_" + k);
+ if (rng) rng.value = val;
+ if (num) num.value = val;
+ }
+}
+
 for (const [gTitle, items] of DEFS) {
  const d = document.createElement("div");
  d.innerHTML = `<h2>${gTitle}</h2>`;
@@ -422,6 +568,10 @@ for (const [gTitle, items] of DEFS) {
  r.querySelector("input").oninput = e => {
  P[k] = e.target.checked ? 1 : 0;
  if (k === "meter") updateMeterBadge();
+ if (k === "disableCacc") {
+ refreshVehDropdown();
+ draw();
+ }
  };
  } else {
  r.innerHTML = `<label><span>${it[1]}</span><span class="num-ctrl"><input type="number" id="n_${k}" min="${it[3]}" max="${it[4]}" step="${it[5]}" value="${P[k]}" style="width:72px"><span>${it[2]}</span></span></label><input type="range" id="r_${k}" min="${it[3]}" max="${it[4]}" step="${it[5]}" value="${P[k]}">`;
@@ -467,11 +617,10 @@ for (const [gTitle, items] of DEFS) {
  $("ctrl").appendChild(d);
 }
 
-// 14 Statistics Tiles
 const SD = [
  ["t", "Time"],
  ["dm", "Demand (main + ramp)"],
- ["n", "Cars on road"],
+ ["n", "Cars on road (CAV%)"],
  ["v", "Mean speed"],
  ["q", "Downstream flow"],
  ["rq", "Cars on ramp"],
@@ -488,14 +637,17 @@ $("stats").innerHTML = SD.map(([k, l]) => `<div class="stat"><span>${l}</span><b
 
 // ---------- Simulation Model ----------
 let t, L0, R, arr, pend, ev, exits, cnt, tok, G = true, S, manual, paused = false, full = true;
-let nextFD, nextTS, tsWin;
+let nextFD, nextTS;
+let tsHistory = [];
 let fdPoints = [];
 let nextVehId = 1;
 let trackedVehId = null;
 let autoTrackLatest = true;
 const vehTraces = new Map();
 
-// Sensor & ALINEA Ramp Metering State
+// Active demand profile hook (overridden during batch surge runs)
+let activeDemandProfile = null;
+
 const SENS_LEN = 2.0;
 const ALINEA = {
  Kr: 70,
@@ -554,6 +706,22 @@ function updateMeterBadge() {
 
 function mkVehicle(origin = "M") {
  const D = activeDist;
+ const isCAV = rnd() < (P.cavPen / 100);
+ const id = nextVehId++;
+
+ if (isCAV) {
+ const v0 = Math.max(0.5, truncNormal(D.cav_v0.mu, D.cav_v0.sd, D.cav_v0.min, D.cav_v0.max) / 3.6);
+ const T = Math.max(0.1, truncNormal(D.cav_T.mu, D.cav_T.sd, D.cav_T.min, D.cav_T.max));
+ const s0 = Math.max(0.2, truncNormal(D.cav_s0.mu, D.cav_s0.sd, D.cav_s0.min, D.cav_s0.max));
+ const a = Math.max(0.1, truncNormal(D.cav_a.mu, D.cav_a.sd, D.cav_a.min, D.cav_a.max));
+ const b = Math.max(0.1, truncNormal(D.cav_b.mu, D.cav_b.sd, D.cav_b.min, D.cav_b.max));
+ return {
+ id, origin, isCAV: true, x: 0, xp: 0, v: 0, acc: 0, gap: null,
+ v0, T, s0, a, b, agg: 0.5, crashed: 0, ev: null,
+ v2vCache: new Map(), merging: false
+ };
+ }
+
  const agg = truncNormal(D.agg.mu, D.agg.sd, D.agg.min, D.agg.max);
  const aggSpan = Math.max(1e-6, D.agg.max - D.agg.min);
  const aggNorm = Math.min(1, Math.max(0, (agg - D.agg.min) / aggSpan));
@@ -564,11 +732,9 @@ function mkVehicle(origin = "M") {
  const a = Math.max(0.05, D.a.min + aggNorm * (D.a.max - D.a.min));
  const b = Math.max(0.05, truncNormal(D.b.mu, D.b.sd, D.b.min, D.b.max));
 
- const id = nextVehId++;
- return { id, origin, x: 0, xp: 0, v: 0, acc: 0, gap: null, v0, T, s0, a, b, agg, crashed: 0, ev: null };
+ return { id, origin, isCAV: false, x: 0, xp: 0, v: 0, acc: 0, gap: null, v0, T, s0, a, b, agg, crashed: 0, ev: null };
 }
 
-// Standard IDM Acceleration (Kesting et al. 2010 Eq. 2.1 - 2.2)
 function idm(w, v, s, dv, v0e) {
  if (s < 0.01) s = 0.01;
  const delta = activeGlob.delta.val;
@@ -576,8 +742,6 @@ function idm(w, v, s, dv, v0e) {
  return w.a * (1 - Math.pow(v / v0e, delta) - Math.pow(s_star / s, 2));
 }
 
-// Constant-Acceleration Heuristic (CAH) & Enhanced IDM (ACC Model, Kesting et al. 2010 Eq. 2.4 - 2.6)
-// Eliminates unrealistically strong braking after cut-in maneuvers while preserving crash-free safety.
 function accModel(w, v, s, vl, al, v0e) {
  if (s < 0.01) s = 0.01;
  const dv = v - vl;
@@ -585,21 +749,17 @@ function accModel(w, v, s, vl, al, v0e) {
  const c = activeGlob.cool ? activeGlob.cool.val : 0.99;
  if (c <= 0) return a_idm;
 
- // Effective leader acceleration bounded by follower's max acceleration: a_tilde = min(a_l, a)
  const a_tilde = Math.min(al, w.a);
  let a_cah;
 
- // Condition: v_l * (v - v_l) <= -2 * s * a_tilde (both vehicles stop before collision under constant leader accel)
  if (vl * dv <= -2 * s * a_tilde) {
  const denom = vl * vl - 2 * s * a_tilde;
  a_cah = denom > 1e-6 ? (v * v * a_tilde) / denom : a_tilde;
  } else {
- // Leader stops earlier or is faster: Heaviside step Theta(v - v_l)
  const theta = dv >= 0 ? 1 : 0;
  a_cah = a_tilde - (dv * dv * theta) / (2 * s);
  }
 
- // Combine IDM and CAH smoothly via hyperbolic tangent weighted by coolness factor c
  if (a_idm >= a_cah) {
  return a_idm;
  }
@@ -611,7 +771,61 @@ function freeAccel(w, v0e) {
  return w.a * (1 - Math.pow(w.v / v0e, delta));
 }
 
-// Safe gap evaluated using Enhanced IDM + CAH (accounts for leader's current acceleration al)
+function irsaCACC2(w, idx, laneList, len, v0e, simTime, mergePeers = []) {
+ const pDirect = idx > 0 ? laneList[idx - 1] : null;
+ const caccActive = !P.disableCacc;
+
+ if (!pDirect && (!caccActive || mergePeers.length === 0)) {
+ return freeAccel(w, v0e);
+ }
+
+ let aDirect = freeAccel(w, v0e);
+ if (pDirect) {
+ const s = Math.max(0.01, pDirect.x - len - w.x);
+ const xd = w.s0 + w.v * w.T;
+ const ex = s - xd;
+ const ev = pDirect.v - w.v;
+ const aPd = C.irsa_k2 * ev + C.irsa_k1 * ex;
+ const aSafety = accModel(w, w.v, s, pDirect.v, pDirect.acc, v0e);
+ aDirect = Math.min(freeAccel(w, v0e), Math.max(aPd, aSafety));
+ }
+
+ if (!caccActive) {
+ if (w.v2vCache && w.v2vCache.size > 0) w.v2vCache.clear();
+ return Math.max(-9.0, Math.min(w.a, aDirect));
+ }
+
+ let sumEvUpstream = 0;
+ let countCavUpstream = 0;
+ for (let j = idx - 2; j >= 0 && countCavUpstream < C.irsa_lookahead; j--) {
+ const cand = laneList[j];
+ if (!cand.isCAV) continue;
+ const pkt = receiveV2VState(w, cand, simTime);
+ if (pkt) {
+ sumEvUpstream += (pkt.v - w.v);
+ countCavUpstream++;
+ }
+ }
+
+ const aCoopDamping = countCavUpstream > 0 ? (C.irsa_k2 / countCavUpstream) * sumEvUpstream : 0;
+ let aCmd = aDirect + aCoopDamping;
+
+ for (const mVeh of mergePeers) {
+ if (!mVeh.isCAV || mVeh.x <= w.x) continue;
+ const pkt = receiveV2VState(w, mVeh, simTime);
+ if (pkt && pkt.merging) {
+ const sVirtual = Math.max(0.5, pkt.x - len - w.x);
+ const xdMerge = w.s0 + w.v * w.T;
+ if (sVirtual < xdMerge * 1.4) {
+ const aMergeYield = C.irsa_k2 * (pkt.v - w.v) + 0.5 * C.irsa_k1 * (sVirtual - xdMerge);
+ aCmd = Math.min(aCmd, Math.max(aMergeYield, -w.b));
+ }
+ }
+ }
+
+ return Math.max(-9.0, Math.min(w.a, aCmd));
+}
+
 function safeGap(w, vf, vl, al = 0) {
  const v0 = w.v0;
  let lo = 0.01, hi = 2000;
@@ -624,8 +838,8 @@ function safeGap(w, vf, vl, al = 0) {
  return hi;
 }
 
-const qIn = () => P.qin;
-const qR = () => P.qr;
+const qIn = () => activeDemandProfile ? activeDemandProfile.qin(t) : P.qin;
+const qR = () => activeDemandProfile ? activeDemandProfile.qr(t) : P.qr;
 
 function headway(rate) {
  if (rate <= 0) return 1e9;
@@ -652,6 +866,7 @@ function registerVehicleTrace(v) {
  vehTraces.set(v.id, {
  id: v.id,
  origin: v.origin,
+ isCAV: v.isCAV,
  agg: v.agg,
  v0: v.v0,
  T: v.T,
@@ -670,7 +885,8 @@ function refreshVehDropdown() {
  const ids = Array.from(vehTraces.keys());
  sel.innerHTML = ids.map(id => {
  const tr = vehTraces.get(id);
- return `<option value="${id}" ${id === trackedVehId ? "selected" : ""}>#${id} (${tr.origin === "R" ? "Ramp" : "Main"}, agg=${tr.agg.toFixed(2)})</option>`;
+ const roleTag = tr.isCAV ? (P.disableCacc ? "CAV-ACC" : "CAV-CACC2") : `IDM agg=${tr.agg.toFixed(2)}`;
+ return `<option value="${id}" ${id === trackedVehId ? "selected" : ""}>#${id} (${tr.origin === "R" ? "Ramp" : "Main"}, ${roleTag})</option>`;
  }).join("");
 }
 
@@ -690,7 +906,7 @@ function reset() {
  S = { merges: 0, forced: 0, crashes: 0, clips: 0, vkt: 0, vht: 0, mg: 1e9 };
  nextFD = 30;
  nextTS = 0;
- tsWin = 0;
+ tsHistory = [];
  fdPoints = [];
  nextVehId = 1;
  trackedVehId = null;
@@ -902,7 +1118,7 @@ function accumulateSensors(dt) {
  }
 }
 
-function updateSensorsAndMeter() {
+function updateSensorsAndMeter(headless = false) {
  if (t < ALINEA.nextUpdate) return;
  const iv = ALINEA.interval;
  const occ1 = Math.min(1, ALINEA.s1_occTime / iv);
@@ -950,7 +1166,7 @@ function updateSensorsAndMeter() {
  }
  }
 
- updateMeterBadge();
+ if (!headless) updateMeterBadge();
 
  const controlledOcc = P.meter ? Math.min(ALINEA.o_crit2, occ2) : occ2;
  ALINEA.history.push({
@@ -963,6 +1179,9 @@ function updateSensorsAndMeter() {
  n_max: n_max,
  n_wait: rampQueueVehicles + arr.r.q
  });
+ while (ALINEA.history.length > 0 && ALINEA.history[0].t < t - 960) {
+ ALINEA.history.shift();
+ }
 
  ALINEA.auditHistory.push({
  t: t,
@@ -971,6 +1190,9 @@ function updateSensorsAndMeter() {
  sensSpdKmh: spd2 * 3.6,
  truthSpdKmh: truthSpd2 * 3.6
  });
+ while (ALINEA.auditHistory.length > 0 && ALINEA.auditHistory[0].t < t - 660) {
+ ALINEA.auditHistory.shift();
+ }
 
  ALINEA.s1_occTime = 0;
  ALINEA.s1_speedSum = 0;
@@ -984,12 +1206,18 @@ function updateSensorsAndMeter() {
  ALINEA.s3_speedSum = 0;
  ALINEA.s3_count = 0;
  ALINEA.nextUpdate += iv;
+ if (!headless) {
  drawMeterCharts();
  drawAuditChart();
+ }
 }
 
-// Single 1 s Simulation Step
-function step(dt) {
+function step(dtOuter, opts = {}) {
+ const { headless = false, maxHistoryAge = 920 } = opts;
+ const subN = C.sub_steps;
+ const dt = dtOuter / subN;
+
+ for (let sub = 0; sub < subN; sub++) {
  t += dt;
 
  arrive(arr.m, qIn());
@@ -1006,7 +1234,6 @@ function step(dt) {
  tok = 1;
  G = true;
  }
- if (t % 5 === 0) updateMeterBadge();
 
  L0.sort((a, b) => b.x - a.x);
  R.sort((a, b) => b.x - a.x);
@@ -1014,25 +1241,33 @@ function step(dt) {
  const len = activeGlob.len.val;
  const rcap = activeGlob.rcap.val / 3.6;
 
- // Mainline longitudinal acceleration using Enhanced IDM + Constant-Acceleration Heuristic (CAH)
- // Smoothly handles cut-in maneuvers with small initial gaps without artificial harsh braking
+ const mergingCAVs = [];
+ for (const v of R) {
+ v.merging = (!P.disableCacc && !v.crashed && v.isCAV && v.x >= C.xms);
+ if (v.merging) mergingCAVs.push(v);
+ }
+
  for (let i = 0; i < L0.length; i++) {
  const v = L0[i];
  if (v.crashed) { v.acc = 0; v.gap = 0.05; continue; }
  const p = L0[i - 1];
  v.gap = p ? Math.max(0.01, p.x - len - v.x) : null;
+ if (v.isCAV) {
+ v.acc = irsaCACC2(v, i, L0, len, v.v0, t, mergingCAVs);
+ } else {
  v.acc = p ? accModel(v, v.v, v.gap, p.v, p.acc, v.v0) : freeAccel(v, v.v0);
  }
+ }
 
- // Ramp longitudinal acceleration using Enhanced IDM + CAH
  for (let i = 0; i < R.length; i++) {
  const v = R[i];
  if (v.crashed) { v.acc = 0; v.gap = 0.05; continue; }
  const v0e = v.x >= C.xms ? v.v0 : Math.min(v.v0, rcap);
- let a = freeAccel(v, v0e);
  v.gap = i > 0 ? Math.max(0.01, R[i - 1].x - len - v.x) : (v.x < C.xme ? Math.max(0.5, C.xme - v.x) : null);
 
- if (i > 0) {
+ let a = v.isCAV ? irsaCACC2(v, i, R, len, v0e, t) : freeAccel(v, v0e);
+
+ if (!v.isCAV && i > 0) {
  const p = R[i - 1];
  a = Math.min(a, accModel(v, v.v, p.x - len - v.x, p.v, p.acc, v0e));
  }
@@ -1071,7 +1306,6 @@ function step(dt) {
  v.acc = a;
  }
 
- // Integrate positions & velocities
  let nv = 0;
  for (const list of [L0, R]) {
  for (let idx = 0; idx < list.length; idx++) {
@@ -1116,23 +1350,11 @@ function step(dt) {
  if (list === R && P.meter && !ALINEA.overridden && v.xp < C.xms && v.x >= C.xms) {
  tok -= 1;
  }
-
- const tr = vehTraces.get(v.id);
- if (tr) {
- tr.pts.push({
- t: t,
- x: v.x,
- gap: v.gap !== null ? Math.min(150, v.gap) : 150,
- speedKmh: v.v * 3.6,
- acc: a
- });
- }
  }
  }
  S.vht += (nv * dt) / 3600;
 
  accumulateSensors(dt);
- updateSensorsAndMeter();
 
  for (let i = L0.length - 1; i >= 0; i--) {
  if (L0[i].x >= C.xend) {
@@ -1142,7 +1364,6 @@ function step(dt) {
  }
  while (exits.length && exits[0] < t - 60) exits.shift();
 
- // Merge execution with CAH-aware safe gap checks
  for (let i = 0; i < R.length; i++) {
  const v = R[i];
  if (v.crashed || v.x < C.xms) continue;
@@ -1166,6 +1387,7 @@ function step(dt) {
  }
  if (ok) {
  v.v = mergeSpeed;
+ v.merging = false;
  R.splice(i, 1);
  L0.splice(j, 0, v);
  i--;
@@ -1183,8 +1405,31 @@ function step(dt) {
  }
  }
  }
+ }
 
- charts();
+ if (!headless) {
+ for (const list of [L0, R]) {
+ for (const v of list) {
+ const tr = vehTraces.get(v.id);
+ if (tr) {
+ tr.pts.push({
+ t: t,
+ x: v.x,
+ gap: v.gap !== null ? Math.min(150, v.gap) : 150,
+ speedKmh: v.v * 3.6,
+ acc: Math.max(-9, v.acc)
+ });
+ while (tr.pts.length > 0 && tr.pts[0].t < t - 75) {
+ tr.pts.shift();
+ }
+ }
+ }
+ }
+ if (Math.floor(t) % 5 === 0) updateMeterBadge();
+ }
+
+ updateSensorsAndMeter(headless);
+ charts(headless, maxHistoryAge);
 }
 
 // ---------- Analytical IDM Equilibrium Flow-Density Curve ----------
@@ -1365,14 +1610,14 @@ function drawAxesFrame(ctx, w, h, r, opts) {
  return { padL, padR, padT, padB, plotW, plotH };
 }
 
-function drawUnifiedFD() {
+function renderFDOnCanvas(canvasEl, ctx, pointsArr, noteEl = null) {
  const r = devicePixelRatio || 1;
- const fit = fitGreenshields(fdPoints || []);
+ const fit = fitGreenshields(pointsArr || []);
  const maxK = Math.max(140, fit ? Math.ceil(fit.kj / 20) * 20 : 140);
  const maxQ = Math.max(2600, fit ? Math.ceil(fit.qCap / 400) * 400 : 2600);
 
  const padL = 52 * r, padR = 14 * r, padT = 12 * r, padB = 34 * r;
- const { plotW, plotH } = drawAxesFrame(fg, fd.width, fd.height, r, {
+ const { plotW, plotH } = drawAxesFrame(ctx, canvasEl.width, canvasEl.height, r, {
  padL, padR, padT, padB,
  xMin: 0, xMax: maxK, xTicks: 7,
  yMin: 0, yMax: maxQ, yTicks: 5,
@@ -1382,58 +1627,57 @@ function drawUnifiedFD() {
 
  const eqPts = computeIDMEquilibriumCurve();
  if (eqPts.length > 1) {
- fg.save();
- fg.strokeStyle = "#ef4444";
- fg.lineWidth = 2 * r;
- fg.setLineDash([5 * r, 3 * r]);
- fg.beginPath();
+ ctx.save();
+ ctx.strokeStyle = "#ef4444";
+ ctx.lineWidth = 2 * r;
+ ctx.setLineDash([5 * r, 3 * r]);
+ ctx.beginPath();
  eqPts.forEach((pt, idx) => {
  const px = padL + (pt.k / maxK) * plotW;
  const py = padT + plotH - (pt.q / maxQ) * plotH;
- if (idx === 0) fg.moveTo(px, py);
- else fg.lineTo(px, py);
+ if (idx === 0) ctx.moveTo(px, py);
+ else ctx.lineTo(px, py);
  });
- fg.stroke();
- fg.restore();
+ ctx.stroke();
+ ctx.restore();
  }
 
  if (fit) {
- fg.save();
- fg.strokeStyle = "#10b981";
- fg.lineWidth = 2.2 * r;
- fg.beginPath();
+ ctx.save();
+ ctx.strokeStyle = "#10b981";
+ ctx.lineWidth = 2.2 * r;
+ ctx.beginPath();
  const steps = 100;
  for (let i = 0; i <= steps; i++) {
  const k = (i / steps) * fit.kj;
  const q = fit.vf * k * (1 - k / fit.kj);
  const px = padL + (k / maxK) * plotW;
  const py = padT + plotH - (q / maxQ) * plotH;
- if (i === 0) fg.moveTo(px, py);
- else fg.lineTo(px, py);
+ if (i === 0) ctx.moveTo(px, py);
+ else ctx.lineTo(px, py);
  }
- fg.stroke();
+ ctx.stroke();
 
  const capX = padL + (fit.kCrit / maxK) * plotW;
  const capY = padT + plotH - (fit.qCap / maxQ) * plotH;
- fg.fillStyle = "#e5322d";
- fg.beginPath();
- fg.arc(capX, capY, 4.5 * r, 0, Math.PI * 2);
- fg.fill();
- fg.restore();
+ ctx.fillStyle = "#e5322d";
+ ctx.beginPath();
+ ctx.arc(capX, capY, 4.5 * r, 0, Math.PI * 2);
+ ctx.fill();
+ ctx.restore();
  }
 
- if (Array.isArray(fdPoints)) {
- for (const pt of fdPoints) {
- fg.fillStyle = pt.source === "D3" ? "#f59e0b" : (cs.getPropertyValue("--acc").trim() || "#2f6fed");
+ if (Array.isArray(pointsArr)) {
+ for (const pt of pointsArr) {
+ ctx.fillStyle = pt.source === "D3" ? "#f59e0b" : (cs.getPropertyValue("--acc").trim() || "#2f6fed");
  const px = padL + (Math.min(maxK, pt.k) / maxK) * plotW;
  const py = padT + plotH - (Math.min(maxQ, pt.q) / maxQ) * plotH;
- fg.beginPath();
- fg.arc(px, py, 3 * r, 0, Math.PI * 2);
- fg.fill();
+ ctx.beginPath();
+ ctx.arc(px, py, 3 * r, 0, Math.PI * 2);
+ ctx.fill();
  }
  }
 
- const noteEl = $("greenCapNote");
  if (noteEl) {
  if (!fit) {
  noteEl.textContent = "Projected Capacity (Greenshields): Collecting detector samples from Detector 2 & Detector 3 (need ≥ 2 distinct points with k > 0)...";
@@ -1441,21 +1685,124 @@ function drawUnifiedFD() {
  noteEl.innerHTML = `<b>Projected Capacity (Greenshields): ${Math.round(fit.qCap)} veh/h/lane</b> &nbsp;|&nbsp; Free-flow speed v<sub>f</sub> = ${fit.vf.toFixed(1)} km/h, Jam density k<sub>j</sub> = ${fit.kj.toFixed(1)} veh/km/lane, Critical density k<sub>crit</sub> = ${fit.kCrit.toFixed(1)} veh/km/lane (n = ${fit.n} detector points)`;
  }
  }
+ return fit;
 }
 
-function drawTSBackground(win = 0) {
+function drawUnifiedFD() {
+ renderFDOnCanvas(fd, fg, fdPoints || [], $("greenCapNote"));
+}
+
+function drawTSSpeedColorbar(ctx, padL, plotW, padT, plotH, r, meanV0) {
+ ctx.save();
+ const mut = cs.getPropertyValue("--mut").trim() || "#5b6577";
+ const line = cs.getPropertyValue("--line").trim() || "#d7dbe3";
+
+ const barW = 11 * r;
+ const barH = plotH - 18 * r;
+ const barX = padL + plotW + 10 * r;
+ const barY = padT + 12 * r;
+
+ ctx.fillStyle = mut;
+ ctx.font = "600 " + (9.5 * r) + "px system-ui";
+ ctx.textAlign = "center";
+ ctx.textBaseline = "bottom";
+ ctx.fillText("v [km/h]", barX + barW / 2, barY - 3 * r);
+
+ const grad = ctx.createLinearGradient(0, barY + barH, 0, barY);
+ grad.addColorStop(0.0, "hsl(0, 70%, 45%)");
+ grad.addColorStop(0.25, "hsl(30, 70%, 45%)");
+ grad.addColorStop(0.5, "hsl(60, 70%, 45%)");
+ grad.addColorStop(0.75, "hsl(90, 70%, 45%)");
+ grad.addColorStop(1.0, "hsl(120, 70%, 45%)");
+
+ ctx.fillStyle = grad;
+ ctx.fillRect(barX, barY, barW, barH);
+ ctx.strokeStyle = line;
+ ctx.lineWidth = 1;
+ ctx.strokeRect(barX, barY, barW, barH);
+
+ ctx.fillStyle = mut;
+ ctx.font = (9.5 * r) + "px system-ui";
+ ctx.textAlign = "left";
+ ctx.textBaseline = "middle";
+ const ticks = [
+ { frac: 1.0, val: Math.round(meanV0) },
+ { frac: 0.5, val: Math.round(meanV0 * 0.5) },
+ { frac: 0.0, val: 0 }
+ ];
+ for (const tk of ticks) {
+ const ty = barY + barH * (1 - tk.frac);
+ ctx.beginPath();
+ ctx.moveTo(barX + barW, ty);
+ ctx.lineTo(barX + barW + 3 * r, ty);
+ ctx.stroke();
+ ctx.fillText(String(tk.val), barX + barW + 5 * r, ty);
+ }
+
+ ctx.restore();
+}
+
+function renderTSOnCanvas(canvasEl, ctx, historyArr, tMin, tMax, xLabelStr, surgeOverlay = false) {
  const r = devicePixelRatio || 1;
- const padL = 52 * r, padR = 14 * r, padT = 12 * r, padB = 34 * r;
- drawAxesFrame(tg, ts.width, ts.height, r, {
+ const padL = 52 * r, padR = 56 * r, padT = 12 * r, padB = 34 * r;
+ const winSpan = Math.max(1, tMax - tMin);
+
+ const { plotW, plotH } = drawAxesFrame(ctx, canvasEl.width, canvasEl.height, r, {
  padL, padR, padT, padB,
- xMin: 0, xMax: 900, xTicks: 6,
+ xMin: tMin, xMax: tMax, xTicks: 6,
  yMin: 0, yMax: C.xend, yTicks: 5,
- xLabel: "Time in 15-min window [s]",
+ xLabel: xLabelStr,
  yLabel: "Position x [m]"
  });
+
+ // Highlight surge window (900–1500 s) if visible
+ if (surgeOverlay && 1500 >= tMin && 900 <= tMax) {
+ const sx0 = padL + (Math.max(0, 900 - tMin) / winSpan) * plotW;
+ const sx1 = padL + (Math.min(winSpan, 1500 - tMin) / winSpan) * plotW;
+ ctx.save();
+ ctx.fillStyle = "rgba(245, 158, 11, 0.12)";
+ ctx.fillRect(sx0, padT, sx1 - sx0, plotH);
+ ctx.strokeStyle = "rgba(245, 158, 11, 0.65)";
+ ctx.setLineDash([4 * r, 3 * r]);
+ ctx.beginPath();
+ ctx.moveTo(sx1, padT);
+ ctx.lineTo(sx1, padT + plotH);
+ ctx.stroke();
+ ctx.restore();
+ }
+
+ drawTSSpeedColorbar(ctx, padL, plotW, padT, plotH, r, activeDist.v0.mu);
+
+ const dotW = Math.max(1.8 * r, (2 / winSpan) * plotW + 0.5);
+ const dotH = 2 * r;
+
+ for (const slice of historyArr) {
+ if (slice.t < tMin || slice.t > tMax) continue;
+ const px = padL + ((slice.t - tMin) / winSpan) * plotW;
+
+ for (const car of slice.cars) {
+ ctx.fillStyle = car.color;
+ const py = padT + plotH - (car.x / C.xend) * plotH;
+ ctx.fillRect(px, py, dotW, dotH);
+ }
+
+ if (slice.minShockX < Infinity) {
+ ctx.fillStyle = "#d946ef";
+ ctx.fillRect(px, padT + plotH - (slice.minShockX / C.xend) * plotH - 1 * r, 2.5 * r, 2.5 * r);
+ ctx.fillRect(px, padT + plotH - (slice.maxShockX / C.xend) * plotH - 1 * r, 2.5 * r, 2.5 * r);
+ }
+ }
+}
+
+function drawTSChart() {
+ const winSpan = 900;
+ const tMax = Math.max(winSpan, t);
+ const tMin = tMax - winSpan;
+ renderTSOnCanvas(ts, tg, tsHistory, tMin, tMax, "Simulation Time t [s] (15-min sliding window)", false);
+
  const titleEl = $("tsTitle");
  if (titleEl) {
- titleEl.textContent = `Time–Space & Shockwave Fronts (15-min Window ${win + 1})`;
+ titleEl.textContent = `Time–Space & Shockwave Fronts (${Math.floor(tMin)}–${Math.floor(tMax)} s)`;
  }
 }
 
@@ -1463,45 +1810,34 @@ function clearCharts() {
  for (const c of [ts, fd, rm1, rm2, aud, vehPlot]) sizeChart(c);
  cs = getComputedStyle(document.documentElement);
 
- drawTSBackground(0);
+ drawTSChart();
  drawUnifiedFD();
  drawMeterCharts();
  drawAuditChart();
  drawVehicleProbeChart();
 }
 
-function charts() {
- const r = devicePixelRatio || 1;
+function charts(headless = false, maxHistoryAge = 920) {
  const meanV0 = activeDist.v0.mu;
- const padL = 52 * r, padR = 14 * r, padT = 12 * r, padB = 34 * r;
- const plotW = ts.width - padL - padR;
- const plotH = ts.height - padT - padB;
 
  if (t >= nextTS) {
  nextTS = t + 2;
- const win = Math.floor(t / 900);
- if (win !== tsWin) {
- tsWin = win;
- drawTSBackground(win);
- }
- const px = padL + ((t % 900) / 900) * plotW;
-
+ const cars = [];
  let minShockX = Infinity, maxShockX = -Infinity;
  for (const v of L0) {
  const vKmh = v.v * 3.6;
- tg.fillStyle = v.crashed ? "#e5322d" : `hsl(${Math.round(120 * Math.min(1, vKmh / meanV0))},70%,45%)`;
- const py = padT + plotH - (v.x / C.xend) * plotH;
- tg.fillRect(px, py, 2 * r, 2 * r);
+ const color = v.crashed ? "#e5322d" : `hsl(${Math.round(120 * Math.min(1, vKmh / meanV0))},70%,45%)`;
+ cars.push({ x: v.x, color });
  if (vKmh < 35) {
  if (v.x < minShockX) minShockX = v.x;
  if (v.x > maxShockX) maxShockX = v.x;
  }
  }
- if (minShockX < Infinity) {
- tg.fillStyle = "#d946ef";
- tg.fillRect(px, padT + plotH - (minShockX / C.xend) * plotH - 1 * r, 2.5 * r, 2.5 * r);
- tg.fillRect(px, padT + plotH - (maxShockX / C.xend) * plotH - 1 * r, 2.5 * r, 2.5 * r);
+ tsHistory.push({ t, cars, minShockX, maxShockX });
+ while (tsHistory.length > 0 && tsHistory[0].t < t - maxHistoryAge) {
+ tsHistory.shift();
  }
+ if (!headless) drawTSChart();
  }
 
  if (t >= nextFD) {
@@ -1512,14 +1848,14 @@ function charts() {
  const q2 = (ALINEA.fd_s2_count / 30) * 3600;
  const v2_kmh = (ALINEA.fd_s2_speedSum / ALINEA.fd_s2_count) * 3.6;
  const k2 = v2_kmh > 0.5 ? (q2 / v2_kmh) : 0;
- if (k2 > 0) fdPoints.push({ k: k2, q: q2, source: "D2" });
+ if (k2 > 0) fdPoints.push({ t, k: k2, q: q2, source: "D2" });
  }
 
  if (ALINEA.fd_s3_count > 0) {
  const q3 = (ALINEA.fd_s3_count / 30) * 3600;
  const v3_kmh = (ALINEA.fd_s3_speedSum / ALINEA.fd_s3_count) * 3.6;
  const k3 = v3_kmh > 0.5 ? (q3 / v3_kmh) : 0;
- if (k3 > 0) fdPoints.push({ k: k3, q: q3, source: "D3" });
+ if (k3 > 0) fdPoints.push({ t, k: k3, q: q3, source: "D3" });
  }
 
  ALINEA.fd_s2_count = 0;
@@ -1527,31 +1863,36 @@ function charts() {
  ALINEA.fd_s3_count = 0;
  ALINEA.fd_s3_speedSum = 0;
 
- drawUnifiedFD();
+ if (!headless) drawUnifiedFD();
  }
 }
 
 function drawMeterCharts() {
  const r = devicePixelRatio || 1;
  const hist = ALINEA.history;
- const maxT = Math.max(900, hist.length ? hist[hist.length - 1].t : 900);
+ const winSpan = 900;
+ const latestT = hist.length ? hist[hist.length - 1].t : t;
+ const maxT = Math.max(winSpan, latestT);
+ const minT = maxT - winSpan;
 
  const yMax1 = Math.max(50, Math.ceil(Math.max(P.ocrit1, P.ocrit2) / 10) * 10);
  const padL1 = 48 * r, padR1 = 14 * r, padT1 = 12 * r, padB1 = 34 * r;
  const { plotW: w1, plotH: h1 } = drawAxesFrame(g1, rm1.width, rm1.height, r, {
  padL: padL1, padR: padR1, padT: padT1, padB: padB1,
- xMin: 0, xMax: maxT, xTicks: 6,
+ xMin: minT, xMax: maxT, xTicks: 6,
  yMin: 0, yMax: yMax1, yTicks: 5,
- xLabel: "Simulation Time t [s] (15-min calibration ends at 900 s)",
+ xLabel: "Simulation Time t [s] (15-min sliding window; calibration ends at 900 s)",
  yLabel: "Occupancy [%]",
  yFormatter: v => `${Math.round(v)}%`
  });
 
- const calX = padL1 + (900 / maxT) * w1;
+ if (900 >= minT && 900 <= maxT) {
+ const calX = padL1 + ((900 - minT) / winSpan) * w1;
  g1.strokeStyle = "#9aa4b6";
  g1.setLineDash([4 * r, 4 * r]);
  g1.beginPath(); g1.moveTo(calX, padT1); g1.lineTo(calX, padT1 + h1); g1.stroke();
  g1.setLineDash([]);
+ }
 
  const drawHorizLine = (val, maxVal, padL, padT, plotW, plotH, color, dash) => {
  const py = padT + plotH - (Math.min(maxVal, Math.max(0, val)) / maxVal) * plotH;
@@ -1574,10 +1915,13 @@ function drawMeterCharts() {
  g1.lineWidth = 2 * r;
  g1.setLineDash(dash);
  g1.beginPath();
- hist.forEach((pt, idx) => {
- const px = padL1 + (pt.t / maxT) * w1;
+ let started = false;
+ hist.forEach(pt => {
+ if (pt.t < minT) return;
+ const px = padL1 + ((pt.t - minT) / winSpan) * w1;
  const py = padT1 + h1 - (Math.min(yMax1, pt[key]) / yMax1) * h1;
- if (idx === 0) g1.moveTo(px, py); else g1.lineTo(px, py);
+ if (!started) { g1.moveTo(px, py); started = true; }
+ else g1.lineTo(px, py);
  });
  g1.stroke();
  g1.setLineDash([]);
@@ -1587,14 +1931,15 @@ function drawMeterCharts() {
  plotLine("o_occ1", "#8b5cf6");
  }
 
- const peakN = hist.reduce((m, pt) => Math.max(m, pt.n_max, pt.n_wait), Math.max(60, P.nmax));
+ const visHist = hist.filter(pt => pt.t >= minT);
+ const peakN = visHist.reduce((m, pt) => Math.max(m, pt.n_max, pt.n_wait), Math.max(60, P.nmax));
  const yMax2 = Math.max(80, Math.ceil(peakN / 10) * 10);
  const padL2 = 48 * r, padR2 = 14 * r, padT2 = 12 * r, padB2 = 34 * r;
  const { plotW: w2, plotH: h2 } = drawAxesFrame(g2, rm2.width, rm2.height, r, {
  padL: padL2, padR: padR2, padT: padT2, padB: padB2,
- xMin: 0, xMax: maxT, xTicks: 6,
+ xMin: minT, xMax: maxT, xTicks: 6,
  yMin: 0, yMax: yMax2, yTicks: 5,
- xLabel: "Simulation Time t [s]",
+ xLabel: "Simulation Time t [s] (15-min sliding window)",
  yLabel: "Queue Length [vehicles]"
  });
 
@@ -1617,10 +1962,13 @@ function drawMeterCharts() {
  g2.lineWidth = 2 * r;
  g2.setLineDash(dash);
  g2.beginPath();
- hist.forEach((pt, idx) => {
- const px = padL2 + (pt.t / maxT) * w2;
+ let started = false;
+ hist.forEach(pt => {
+ if (pt.t < minT) return;
+ const px = padL2 + ((pt.t - minT) / winSpan) * w2;
  const py = padT2 + h2 - (Math.min(yMax2, pt[key]) / yMax2) * h2;
- if (idx === 0) g2.moveTo(px, py); else g2.lineTo(px, py);
+ if (!started) { g2.moveTo(px, py); started = true; }
+ else g2.lineTo(px, py);
  });
  g2.stroke();
  g2.setLineDash([]);
@@ -1632,14 +1980,17 @@ function drawMeterCharts() {
 function drawAuditChart() {
  const r = devicePixelRatio || 1;
  const hist = ALINEA.auditHistory;
- const maxT = Math.max(600, hist.length ? hist[hist.length - 1].t : 600);
+ const winSpan = 600;
+ const latestT = hist.length ? hist[hist.length - 1].t : t;
+ const maxT = Math.max(winSpan, latestT);
+ const minT = maxT - winSpan;
  const padL = 52 * r, padR = 52 * r, padT = 12 * r, padB = 34 * r;
 
  const { plotW: w, plotH: h } = drawAxesFrame(gaud, aud.width, aud.height, r, {
  padL, padR, padT, padB,
- xMin: 0, xMax: maxT, xTicks: 6,
+ xMin: minT, xMax: maxT, xTicks: 6,
  yMin: 0, yMax: 2800, yTicks: 4,
- xLabel: "Simulation Time t [s] (Detector 2 @ x = 2400 m)",
+ xLabel: "Simulation Time t [s] (10-min sliding window; Detector 2 @ 2400 m)",
  yLabel: "Flow [veh/h]",
  yRightMax: 140,
  yRightLabel: "Speed [km/h]"
@@ -1651,10 +2002,13 @@ function drawAuditChart() {
  gaud.lineWidth = 2 * r;
  gaud.setLineDash(dash);
  gaud.beginPath();
- hist.forEach((pt, idx) => {
- const px = padL + (pt.t / maxT) * w;
+ let started = false;
+ hist.forEach(pt => {
+ if (pt.t < minT) return;
+ const px = padL + ((pt.t - minT) / winSpan) * w;
  const py = padT + h - (Math.min(maxVal, Math.max(0, pt[key])) / maxVal) * h;
- if (idx === 0) gaud.moveTo(px, py); else gaud.lineTo(px, py);
+ if (!started) { gaud.moveTo(px, py); started = true; }
+ else gaud.lineTo(px, py);
  });
  gaud.stroke();
  gaud.setLineDash([]);
@@ -1670,14 +2024,18 @@ function drawVehicleProbeChart() {
  const r = devicePixelRatio || 1;
  const tr = vehTraces.get(trackedVehId);
  const pts = tr ? tr.pts : [];
- const t0 = pts.length > 0 ? pts[0].t : 0;
- const t1 = pts.length > 0 ? Math.max(t0 + 30, pts[pts.length - 1].t) : 30;
+ const winSpan = 60;
+ const tLatest = pts.length > 0 ? pts[pts.length - 1].t : 0;
+ const tFirst = pts.length > 0 ? pts[0].t : 0;
+ const t1 = pts.length > 0 ? Math.max(tFirst + winSpan, tLatest) : winSpan;
+ const t0 = t1 - winSpan;
  const lastPt = pts.length > 0 ? pts[pts.length - 1] : null;
 
  const padL = 48 * r, padR = 14 * r, padT = 12 * r, padB = 34 * r;
+ const roleStr = tr ? (tr.isCAV ? (P.disableCacc ? "CAV-ACC" : "CAV-CACC2") : "IDM") : "";
  const xTitle = lastPt
- ? `Time t [s] — Veh #${tr.id} (${tr.origin === "R" ? "Ramp" : "Main"}, v=${lastPt.speedKmh.toFixed(1)} km/h, s=${lastPt.gap.toFixed(1)} m, a=${lastPt.acc.toFixed(2)} m/s²)`
- : "Simulation Time t [s]";
+ ? `Time t [s] (60 s sliding window) — Veh #${tr.id} (${tr.origin === "R" ? "Ramp" : "Main"}, ${roleStr}, v=${lastPt.speedKmh.toFixed(1)} km/h, s=${lastPt.gap.toFixed(1)} m, a=${lastPt.acc.toFixed(2)} m/s²)`
+ : "Simulation Time t [s] (60 s sliding window)";
 
  const { plotW: w, plotH: h } = drawAxesFrame(gveh, vehPlot.width, vehPlot.height, r, {
  padL, padR, padT, padB,
@@ -1700,10 +2058,13 @@ function drawVehicleProbeChart() {
  gveh.strokeStyle = color;
  gveh.lineWidth = 2 * r;
  gveh.beginPath();
- pts.forEach((pt, idx) => {
- const px = padL + ((pt.t - t0) / (t1 - t0)) * w;
+ let started = false;
+ pts.forEach(pt => {
+ if (pt.t < t0) return;
+ const px = padL + ((pt.t - t0) / winSpan) * w;
  const py = padT + h - Math.min(1, Math.max(0, fnY(pt))) * h;
- if (idx === 0) gveh.moveTo(px, py); else gveh.lineTo(px, py);
+ if (!started) { gveh.moveTo(px, py); started = true; }
+ else gveh.lineTo(px, py);
  });
  gveh.stroke();
  };
@@ -1712,6 +2073,265 @@ function drawVehicleProbeChart() {
  plotSeries(pt => pt.gap / 150, "#10b981");
  plotSeries(pt => (pt.acc + 9) / 12, "#ef4444");
 }
+
+// ============================================================================
+// SURGE BATCH TEST RUNNER (Seed 912871 | 45 min | 15–45 min Evaluation)
+// ============================================================================
+const BATCH_SEED = 912871;
+const BATCH_WARMUP = 900;   // 15 min
+const BATCH_END = 2700;     // 45 min
+
+const BATCH_SCENARIOS = [
+ { id: "s0", name: "0% CAV (Human IDM+CAH)", cavPen: 0, disableCacc: 0, dsrcScale: 1.0, commsLabel: "Human Only (No V2V)" },
+ { id: "s50_acc", name: "50% CAV / ACC Fallback", cavPen: 30, disableCacc: 1, dsrcScale: 1.0, commsLabel: "ACC Fallback (V2V Off)" },
+ { id: "s80_acc", name: "80% CAV / ACC Fallback", cavPen: 70, disableCacc: 1, dsrcScale: 1.0, commsLabel: "ACC Fallback (V2V Off)" },
+ { id: "s50_r1", name: "50% CAV / 1× DSRC Range", cavPen: 30, disableCacc: 0, dsrcScale: 1.0, commsLabel: "CACC2 (225 m cutoff)" },
+ { id: "s80_r1", name: "80% CAV / 1× DSRC Range", cavPen: 70, disableCacc: 0, dsrcScale: 1.0, commsLabel: "CACC2 (225 m cutoff)" },
+ { id: "s50_r4", name: "50% CAV / 4× Range Deg.", cavPen: 30, disableCacc: 0, dsrcScale: 4.0, commsLabel: "CACC2 (56.25 m cutoff)" },
+ { id: "s80_r4", name: "80% CAV / 4× Range Deg.", cavPen: 70, disableCacc: 0, dsrcScale: 4.0, commsLabel: "CACC2 (56.25 m cutoff)" }
+];
+
+const batchResults = new Map();
+let batchAbort = false;
+let batchRunning = false;
+
+function renderBatchTable() {
+ const tbody = $("batchTableBody");
+ if (!tbody) return;
+ tbody.innerHTML = "";
+ for (const sc of BATCH_SCENARIOS) {
+ const res = batchResults.get(sc.id);
+ const tr = document.createElement("tr");
+ tr.innerHTML = `
+ <td><b>${sc.name}</b></td>
+ <td>${sc.cavPen}%</td>
+ <td>${sc.commsLabel}</td>
+ <td>${res ? `${res.shockDur} s` : "–"}</td>
+ <td>${res ? `${res.maxReach} m` : "–"}</td>
+ <td>${res ? `${res.meanSpdKmh.toFixed(1)} km/h` : "–"}</td>
+ <td>${res ? `${res.delay15_45.toFixed(2)} veh·h` : "–"}</td>
+ <td>${res ? (res.fit ? `${Math.round(res.fit.qCap)} veh/h` : "N/A") : "–"}</td>
+ <td>
+ <button class="step-btn" data-run-id="${sc.id}" ${batchRunning ? "disabled" : ""}>Run 45m</button>
+ ${res ? `<button class="step-btn" data-load-id="${sc.id}">Load Main</button>` : ""}
+ </td>
+ `;
+ tbody.appendChild(tr);
+ }
+
+ tbody.querySelectorAll("button[data-run-id]").forEach(btn => {
+ btn.onclick = () => {
+ const sc = BATCH_SCENARIOS.find(x => x.id === btn.dataset.runId);
+ if (sc) runBatchQueue([sc]);
+ };
+ });
+
+ tbody.querySelectorAll("button[data-load-id]").forEach(btn => {
+ btn.onclick = () => {
+ const res = batchResults.get(btn.dataset.loadId);
+ if (!res) return;
+ tsHistory = res.ts15_45.slice();
+ fdPoints = res.fd15_45.slice();
+ t = BATCH_END;
+ drawTSChart();
+ drawUnifiedFD();
+ $("msg").textContent = `Loaded 15–45 min results for "${res.sc.name}" into main charts.`;
+ };
+ });
+}
+
+function renderBatchPlots() {
+ const container = $("batchPlotsContainer");
+ if (!container) return;
+ container.innerHTML = "";
+ cs = getComputedStyle(document.documentElement);
+
+ for (const sc of BATCH_SCENARIOS) {
+ const res = batchResults.get(sc.id);
+ if (!res) continue;
+
+ const item = document.createElement("div");
+ item.className = "batch-item";
+ const capTxt = res.fit ? `${Math.round(res.fit.qCap)} veh/h` : "N/A";
+ item.innerHTML = `
+ <div class="batch-item-hdr">
+ <strong>${sc.name} <span style="font-weight:400;color:var(--mut)">(${sc.commsLabel})</span></strong>
+ <span class="batch-item-metrics">Shockwave (&lt;35 km/h): <b>${res.shockDur} s</b> | Max Reach: <b>${res.maxReach} m</b> | Mean Speed: <b>${res.meanSpdKmh.toFixed(1)} km/h</b> | Delay (15–45m): <b>${res.delay15_45.toFixed(2)} veh·h</b> | Greenshields Cap: <b>${capTxt}</b></span>
+ </div>
+ <div class="batch-pair">
+ <canvas id="bts_${sc.id}"></canvas>
+ <canvas id="bfd_${sc.id}"></canvas>
+ </div>
+ `;
+ container.appendChild(item);
+
+ const cTs = $(`bts_${sc.id}`);
+ const cFd = $(`bfd_${sc.id}`);
+ sizeChart(cTs);
+ sizeChart(cFd);
+
+ renderTSOnCanvas(
+ cTs,
+ cTs.getContext("2d"),
+ res.ts15_45,
+ BATCH_WARMUP,
+ BATCH_END,
+ "Time t [s] (15–45 min window; shaded = 900–1500 s +400 veh/h surge)",
+ true
+ );
+ renderFDOnCanvas(cFd, cFd.getContext("2d"), res.fd15_45, null);
+ }
+}
+
+async function simulateSingleBatchScenario(sc, idx, total) {
+ // Apply deterministic test setup: Seed 912871, 1700 main, 600 base ramp + 400 surge (900-1500s)
+ activeDist = JSON.parse(JSON.stringify(pendingDist));
+ activeGlob = JSON.parse(JSON.stringify(pendingGlob));
+ clearPending();
+
+ syncControlUI("qin", 1700);
+ syncControlUI("qr", 600);
+ syncControlUI("cavPen", sc.cavPen);
+ syncControlUI("disableCacc", sc.disableCacc);
+ syncControlUI("dsrcScale", sc.dsrcScale);
+ setSeed(BATCH_SEED);
+
+ activeDemandProfile = {
+ qin: simT => (simT >= 900 && simT <= 1500) ? 2400: 1700,
+ qr: simT => (simT >= 900 && simT <= 1500) ? 1200 : 600
+ };
+
+ reset();
+
+ let vkt15 = 0, vht15 = 0;
+ let shockSecs = 0;
+ let minShockPos = Infinity;
+ let speedSum15_45 = 0, speedSamples15_45 = 0;
+
+ const chunkSize = 90; // 90 simulation seconds per UI yield
+ while (t < BATCH_END) {
+ if (batchAbort) break;
+ const targetT = Math.min(BATCH_END, t + chunkSize);
+ while (t < targetT) {
+ const prevT = t;
+ step(1.0, { headless: true, maxHistoryAge: 2800 });
+
+ // Capture baseline VKT/VHT at 15 min (900 s)
+ if (prevT < BATCH_WARMUP && t >= BATCH_WARMUP) {
+ vkt15 = S.vkt;
+ vht15 = S.vht;
+ }
+
+ // Accumulate 15–45 min (900–2700 s) dissipation & speed statistics
+ if (t >= BATCH_WARMUP) {
+ let hasShockThisSec = false;
+ for (const v of L0) {
+ const vKmh = v.v * 3.6;
+ speedSum15_45 += vKmh;
+ speedSamples15_45++;
+ if (vKmh < 35) {
+ hasShockThisSec = true;
+ if (v.x < minShockPos) minShockPos = v.x;
+ }
+ }
+ if (hasShockThisSec) shockSecs += 1;
+ }
+ }
+
+ const overallPct = ((idx + t / BATCH_END) / total) * 100;
+ $("batchProgBar").style.width = `${overallPct.toFixed(1)}%`;
+ $("batchStatus").textContent = `Running [${idx + 1}/${total}] ${sc.name} — t = ${Math.floor(t)} / ${BATCH_END} s...`;
+ await new Promise(r => setTimeout(r, 0));
+ }
+
+ activeDemandProfile = null;
+ if (batchAbort) return null;
+
+ // Filter Time-Space and Fundamental Diagram data strictly to [900 s, 2700 s] (15 min – 45 min)
+ const ts15_45 = tsHistory.filter(s => s.t >= BATCH_WARMUP && s.t <= BATCH_END);
+ const fd15_45 = fdPoints.filter(p => p.t >= BATCH_WARMUP && p.t <= BATCH_END);
+ const fit = fitGreenshields(fd15_45);
+
+ const vkt15_45 = Math.max(0, S.vkt - vkt15);
+ const vht15_45 = Math.max(0, S.vht - vht15);
+ const delay15_45 = Math.max(0, vht15_45 - vkt15_45 / activeDist.v0.mu);
+ const meanSpdKmh = speedSamples15_45 > 0 ? (speedSum15_45 / speedSamples15_45) : activeDist.v0.mu;
+ const maxReach = minShockPos < Infinity ? Math.max(0, Math.round(C.xme - minShockPos)) : 0;
+
+ return {
+ sc,
+ ts15_45,
+ fd15_45,
+ fit,
+ shockDur: shockSecs,
+ maxReach,
+ meanSpdKmh,
+ delay15_45
+ };
+}
+
+async function runBatchQueue(scenariosList) {
+ if (batchRunning) return;
+ batchRunning = true;
+ batchAbort = false;
+
+ const wasPaused = paused;
+ paused = true;
+ $("bPause").textContent = "Resume";
+ $("bRunAllBatch").disabled = true;
+ $("bStopBatch").disabled = false;
+ $("batchProgWrap").style.display = "block";
+ $("batchProgBar").style.width = "0%";
+ renderBatchTable();
+
+ for (let i = 0; i < scenariosList.length; i++) {
+ const sc = scenariosList[i];
+ const res = await simulateSingleBatchScenario(sc, i, scenariosList.length);
+ if (!res || batchAbort) break;
+ batchResults.set(sc.id, res);
+ renderBatchTable();
+ renderBatchPlots();
+ }
+
+ activeDemandProfile = null;
+ batchRunning = false;
+ $("bRunAllBatch").disabled = false;
+ $("bStopBatch").disabled = true;
+
+ if (batchAbort) {
+ $("batchStatus").textContent = "Batch test stopped.";
+ } else {
+ $("batchProgBar").style.width = "100%";
+ $("batchStatus").textContent = `Completed ${scenariosList.length} scenario(s) on Seed ${BATCH_SEED} (15–45 min window displayed below).`;
+ // Display the last completed run's 15–45 min window on the main TS & FD charts too
+ const lastSc = scenariosList[scenariosList.length - 1];
+ const lastRes = batchResults.get(lastSc.id);
+ if (lastRes) {
+ tsHistory = lastRes.ts15_45.slice();
+ fdPoints = lastRes.fd15_45.slice();
+ drawTSChart();
+ drawUnifiedFD();
+ }
+ }
+
+ renderBatchTable();
+ draw();
+ stats();
+ if (!wasPaused) {
+ // Keep paused after batch so the user can inspect the 45-min endpoint without overwriting charts
+ $("msg").textContent = "Batch finished (simulation paused at t = 2700 s to preserve 15–45 min charts; click Resume to continue).";
+ }
+}
+
+$("bRunAllBatch").onclick = () => runBatchQueue(BATCH_SCENARIOS);
+$("bStopBatch").onclick = () => { batchAbort = true; };
+$("bClearBatch").onclick = () => {
+ batchResults.clear();
+ renderBatchTable();
+ renderBatchPlots();
+ $("batchProgWrap").style.display = "none";
+ $("batchStatus").textContent = "Batch results cleared.";
+};
 
 // ---------- Road Canvases ----------
 const cv = $("cv"), g = cv.getContext("2d");
@@ -1741,11 +2361,12 @@ function resize() {
 
  readCol();
  clearCharts();
+ renderBatchPlots();
  draw();
 }
 
 addEventListener("resize", resize);
-matchMedia("(prefers-color-scheme:dark)").addEventListener("change", () => setTimeout(() => { readCol(); clearCharts(); draw(); }, 50));
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change", () => setTimeout(() => { readCol(); clearCharts(); renderBatchPlots(); draw(); }, 50));
 
 function drawDetectorIcon(ctx, xPx, yPx, label, sublabel, accentColor = "#0ea5e9") {
  ctx.save();
@@ -1846,24 +2467,20 @@ function drawRoadScene(ctx, width, height, x0, x1, trueScale) {
  ctx.strokeStyle = col.road;
  ctx.lineWidth = lw + 0.6;
 
- // Mainline
  ctx.beginPath();
  ctx.moveTo(X(0), yM);
  ctx.lineTo(X(C.xend), yM);
  ctx.stroke();
 
- // On-ramp & Merge lane
  ctx.beginPath();
  ctx.moveTo(X(C.xr0), yR + dy);
  ctx.lineTo(X(C.xms), yR);
  ctx.lineTo(X(C.xme), yR);
  ctx.stroke();
 
- // Merge zone highlight
  ctx.fillStyle = col.zone;
  ctx.fillRect(X(C.xms), yM - lw / 2, X(C.xme) - X(C.xms), lw * 2);
 
- // Dashed lane lines
  ctx.strokeStyle = col.mark;
  ctx.lineWidth = 1;
  ctx.setLineDash([8, 10]);
@@ -1878,7 +2495,6 @@ function drawRoadScene(ctx, width, height, x0, x1, trueScale) {
  ctx.stroke();
  ctx.setLineDash([]);
 
- // End of merge lane red line
  ctx.strokeStyle = "#e5322d";
  ctx.lineWidth = 2;
  ctx.beginPath();
@@ -1886,22 +2502,18 @@ function drawRoadScene(ctx, width, height, x0, x1, trueScale) {
  ctx.lineTo(X(C.xme), yR + lw / 2);
  ctx.stroke();
 
- // Grey square nodes
  ctx.fillStyle = "#9aa4b6";
  for (const x of [0, C.xsens3, C.xms, C.xme, C.xsens2, C.xend]) {
  ctx.fillRect(X(x) - 4, yM - 4, 8, 8);
  }
  ctx.fillRect(X(C.xr0) - 4, yR + dy - 4, 8, 8);
 
- // Detector loop icons
  drawDetectorIcon(ctx, X(C.xr0), yR + dy, "Sensor 1", `Occ ${(ALINEA.lastOcc1 * 100).toFixed(0)}%`, "#0ea5e9");
  drawDetectorIcon(ctx, X(C.xsens3), yM, "Detector 3", `Occ ${(ALINEA.lastOcc3 * 100).toFixed(0)}%`, "#f59e0b");
  drawDetectorIcon(ctx, X(C.xsens2), yM, "Detector 2", `Occ ${(ALINEA.lastOcc2 * 100).toFixed(0)}%`, "#0ea5e9");
 
- // Traffic Control Ramp Signal Icon
  drawSignalIcon(ctx, X(C.xms) - 12, yR + lw / 2 + 18, G);
 
- // Segment labels
  ctx.fillStyle = col.mut;
  ctx.font = "11px system-ui,sans-serif";
  ctx.textAlign = "center";
@@ -1913,7 +2525,6 @@ function drawRoadScene(ctx, width, height, x0, x1, trueScale) {
  ctx.fillText("Highway 2850 m", X(3825), yT);
  ctx.fillText("On-ramp 400 m", X(C.xr0) + 45, yR + dy + 22);
 
- // Distance axis ticks
  const st = trueScale ? 50 : (full ? 500 : 100);
  for (let x = Math.ceil(Math.max(0, x0) / st) * st; x <= x1; x += st) {
  ctx.fillRect(X(x), height - 16, 1, 5);
@@ -1931,6 +2542,14 @@ function drawRoadScene(ctx, width, height, x0, x1, trueScale) {
  ctx.beginPath();
  ctx.roundRect(-cl, -ch / 2, cl, ch, trueScale ? 1 : 2);
  ctx.fill();
+
+ if (v.isCAV && !v.crashed) {
+ ctx.strokeStyle = P.disableCacc ? "#fbbf24" : "#38bdf8";
+ ctx.lineWidth = trueScale ? 1.5 : 1.3;
+ if (P.disableCacc) ctx.setLineDash([2.5, 2]);
+ ctx.stroke();
+ ctx.setLineDash([]);
+ }
 
  if (v.id === trackedVehId) {
  ctx.strokeStyle = "#facc15";
@@ -1996,7 +2615,7 @@ function frame(now) {
  const dtReal = Math.min(0.1, (now - last) / 1000);
  last = now;
 
- if (!paused) {
+ if (!paused && !batchRunning) {
  acc += dtReal * P.speed;
  let k = 0;
  while (acc >= 1.0 && k < 150) {
@@ -2018,17 +2637,24 @@ function frame(now) {
 }
 
 function stats() {
- let sv = 0, c = 0;
+ let sv = 0, c = 0, cavCount = 0;
  for (const v of L0) {
  sv += v.v;
  c++;
+ if (v.isCAV) cavCount++;
  }
+ for (const v of R) {
+ if (v.isCAV) cavCount++;
+ }
+ const totCars = c + R.length;
+ const cavPctActual = totCars > 0 ? Math.round((cavCount / totCars) * 100) : 0;
  const meanV0 = activeDist.v0.mu;
  const dl = S.vht - S.vkt / meanV0;
+ const cavModeLabel = P.disableCacc ? "ACC" : "CACC2";
  const o = {
  t: Math.floor(t) + " s",
  dm: Math.round(qIn()) + " + " + Math.round(qR()) + " veh/h",
- n: c + R.length,
+ n: `${totCars} (${cavPctActual}% ${cavModeLabel})`,
  v: (c ? (sv / c) * 3.6 : 0).toFixed(0) + " km/h",
  q: Math.round(exits.length * 60) + " veh/h",
  rq: R.length,
@@ -2046,7 +2672,6 @@ function stats() {
  }
 }
 
-// UI Button Handlers
 $("bNewSeed").onclick = () => {
  const s = Math.floor(Math.random() * 900000) + 100000;
  $("seedInp").value = s;
@@ -2101,9 +2726,9 @@ $("bTab").onclick = () => {
  if (!window.open(u, "_blank")) {
  const a = document.createElement("a");
  a.href = u;
- a.download = "onramp_sim_updated_12.html";
+ a.download = "onramp_sim_surge_suite.html";
  a.click();
- $("msg").textContent = "Pop-ups are blocked here, so the file was downloaded as onramp_sim_updated_12.html.";
+ $("msg").textContent = "Pop-ups are blocked here, so the file was downloaded as onramp_sim_surge_suite.html.";
  }
 };
 
@@ -2118,6 +2743,7 @@ addEventListener("keydown", e => {
 
 function init() {
  renderParamTable();
+ renderBatchTable();
  reset();
  resize();
  requestAnimationFrame(frame);
